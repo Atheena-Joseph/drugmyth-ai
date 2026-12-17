@@ -9,7 +9,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 ALLOWED_MODELS_BY_PROVIDER: dict[str, list[str]] = {
     "mock": ["deterministic-mock-v1"],
     "groq": ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"],
-    "gemini": ["gemini-2.5-flash", "gemini-2.5-pro"],
+    "gemini": [
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-2.5-flash",
+        "gemini-2.5-pro",
+    ],
 }
 
 
@@ -73,7 +78,7 @@ class Settings(BaseSettings):
         if target == "groq":
             return self.groq_model or self.llm_model or "openai/gpt-oss-120b"
         if target == "gemini":
-            return self.llm_model or "gemini-2.5-flash"
+            return self.llm_model or "gemini-3.5-flash-lite"
         return "deterministic-mock-v1"
 
 

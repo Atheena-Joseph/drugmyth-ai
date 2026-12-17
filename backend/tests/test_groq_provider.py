@@ -112,5 +112,10 @@ def test_build_llm_provider_rejects_unlisted_model() -> None:
         build_llm_provider(settings)
     with pytest.raises(ProviderError):
         GroqLLMProvider(
-            Settings(llm_provider="groq", groq_api_key="", groq_model="openai/gpt-oss-120b")
+            Settings(
+                llm_provider="groq",
+                groq_api_key="",
+                llm_api_key="",
+                groq_model="openai/gpt-oss-120b",
+            )
         )

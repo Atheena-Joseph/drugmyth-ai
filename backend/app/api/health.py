@@ -55,10 +55,10 @@ def list_available_models(
         ),
         ModelOptionInfo(
             provider="gemini",
-            model_id="gemini-2.5-flash",
-            label="Gemini 2.5 Flash (Optional)",
+            model_id="gemini-3.5-flash-lite",
+            label="Gemini 3.5 Flash-Lite (Optional)",
             configured=gemini_ok,
-            is_default=(default_provider == "gemini" and default_model == "gemini-2.5-flash"),
+            is_default=(default_provider == "gemini" and default_model == "gemini-3.5-flash-lite"),
         ),
         ModelOptionInfo(
             provider="mock",

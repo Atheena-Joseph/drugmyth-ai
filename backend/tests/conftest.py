@@ -33,6 +33,10 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[S
     monkeypatch.setenv("DATABASE_URL", settings.database_url)
     monkeypatch.setenv("CHROMA_PATH", settings.chroma_path)
     monkeypatch.setenv("LLM_PROVIDER", "mock")
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    monkeypatch.setenv("LLM_API_KEY", "")
+    monkeypatch.setenv("LLM_MODEL", "")
     monkeypatch.setenv("ADMIN_JWT_SECRET", settings.admin_jwt_secret)
     monkeypatch.setenv("ADMIN_PASSWORD", settings.admin_password)
 

@@ -3,12 +3,9 @@
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.main import app
-
-client = TestClient(app)
 
 
-def test_health_endpoint_returns_ok_without_secrets() -> None:
+def test_health_endpoint_returns_ok_without_secrets(client: TestClient) -> None:
     response = client.get("/api/health")
     assert response.status_code == 200
     payload = response.json()
