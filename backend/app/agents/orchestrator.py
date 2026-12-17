@@ -458,11 +458,15 @@ class AgenticVerifier:
                 )
 
             proposed_verdict, limitations, _needs_more = _decide_verdict_from_relations(scored_list)
-            cited_ids = [
-                s.chunk.chunk_id
-                for s in sorted(scored_list, key=lambda x: x.rank_score, reverse=True)
-                if s.relation != EvidenceRelation.INSUFFICIENT
-            ][:6]
+            cited_ids = (
+                []
+                if proposed_verdict == Verdict.INSUFFICIENT_EVIDENCE
+                else [
+                    s.chunk.chunk_id
+                    for s in sorted(scored_list, key=lambda x: x.rank_score, reverse=True)
+                    if s.relation != EvidenceRelation.INSUFFICIENT
+                ][:6]
+            )
 
             def _passage_summary(
                 cid: str,

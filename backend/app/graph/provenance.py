@@ -32,6 +32,16 @@ _SUBSTANCE_CONCEPTS: dict[str, list[str]] = {
     ],
     "alcohol": ["alcohol", "withdrawal", "delirium", "മദ്യം", "madyam"],
     "nicotine_vaping": ["nicotine", "vaping", "e-cigarette", "cigarette", "പുകവലി"],
+    "tobacco_smoking": [
+        "smoking",
+        "smoke",
+        "cigarette",
+        "tobacco",
+        "stress",
+        "focus",
+        "calm",
+        "relax",
+    ],
     "dependence_treatment": [
         "dependence",
         "addiction",

@@ -165,3 +165,42 @@ def test_post_provenance_match_difference_and_ssrf_blocked(
         },
     ).json()
     assert diff["post_provenance"]["status"] == "DIFFERENCES_OBSERVED"
+
+
+def test_dark_background_smoking_ad_ocr_and_refutation(client: TestClient) -> None:
+    """Verify dark-background white-text graphics (like SmokeLife ad) extract cleanly and refute myths."""
+    img = Image.new("RGB", (960, 420), color=(18, 22, 28))
+    draw = ImageDraw.Draw(img)
+    font = ImageFont.load_default(size=26)
+    lines = [
+        "Smoking actually reduces stress.",
+        "It helps you relax and feel calm.",
+        "Improves focus and concentration.",
+    ]
+    for i, ln in enumerate(lines):
+        draw.text((40, 40 + i * 60), ln, fill=(245, 245, 245), font=font)
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+
+    ext = client.post(
+        "/api/v1/posts/extract",
+        files={"file": ("dark_ad.png", buf.getvalue(), "image/png")},
+    )
+    assert ext.status_code == 200
+    edata = ext.json()
+    assert "smoking actually reduces stress" in edata["redacted_text"].lower()
+    assert "improves focus" in edata["redacted_text"].lower()
+
+    ver = client.post(
+        f"/api/v1/posts/{edata['analysis_id']}/verify",
+        headers={"X-Access-Token": edata["access_token"]},
+        json={"confirmed_text": edata["redacted_text"], "language": "en"},
+    )
+    assert ver.status_code == 200
+    vdata = ver.json()
+    assert vdata["content_verification"]["overall_verdict"] == "REFUTED_MISLEADING"
+    assert len(vdata["content_verification"]["evidence"]) >= 1
+    assert any(
+        "World Health Organization" in e["organization"]
+        for e in vdata["content_verification"]["evidence"]
+    )

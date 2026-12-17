@@ -59,13 +59,8 @@ def resolve_repo_root() -> Path:
 
 
 def seed_default_corpus_if_empty(db: Session, runtime: AppRuntime) -> None:
-    """Populate approved manifest & fixtures if no sources exist yet."""
-    from sqlalchemy import func, select
-
-    from app.models.entities import Source
-
-    count = db.scalar(select(func.count()).select_from(Source)) or 0
-    if count == 0:
+    """Idempotently sync approved manifest & fixtures into DB and indexes."""
+    if not runtime.seeded:
         repo_root = resolve_repo_root()
         manifest_path = repo_root / "datasets" / "manifests" / "approved_sources.yaml"
         if manifest_path.exists():
@@ -76,6 +71,5 @@ def seed_default_corpus_if_empty(db: Session, runtime: AppRuntime) -> None:
                 vector_store=runtime.vector_store,
                 lexical_store=runtime.lexical_store,
             )
-    else:
         runtime.sync_lexical(db)
-    runtime.seeded = True
+        runtime.seeded = True

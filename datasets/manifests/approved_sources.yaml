@@ -101,3 +101,20 @@ sources:
     enabled: true
     fixture_file: "datasets/fixtures/nicotine_vaping_nuanced.txt"
     relevance_notes: "Context-dependent evidence on e-cigarettes for adult smokers vs non-smoking youth."
+
+  - id: "src_who_tobacco_stress_en"
+    canonical_url: "https://www.who.int/news-room/questions-and-answers/item/tobacco-health-benefits-of-smoking-cessation"
+    title: "WHO / NIDA Public-Health Brief: Smoking, Stress, Focus, and Tobacco Risks (Fixture)"
+    organization: "World Health Organization (WHO)"
+    language: "en"
+    jurisdiction: "global"
+    topic: "tobacco_smoking_myths"
+    source_group_id: "grp_who_tobacco"
+    source_quality_score: 0.94
+    issued_at: "2024-05-31"
+    reviewed_at: "2026-01-10"
+    license: "synthetic-educational-fixture"
+    approval_status: "approved"
+    enabled: true
+    fixture_file: "datasets/fixtures/who_tobacco_smoking_stress_myths.txt"
+    relevance_notes: "Addresses smoking stress-relief/focus myths, nicotine withdrawal cycle, and cessation benefits."

@@ -24,6 +24,34 @@ _UI_CHROME_RE = re.compile(
 _CHART_CUE_RE = re.compile(r"(?:%|fig\.|chart|graph|source:|axis|rate|vs\.|percent)", re.I)
 _QUOTE_CUE_RE = re.compile(r"(?:^[\"“']|reposted|quoted)", re.I)
 
+_SHORT_VALID_WORDS = {
+    "a",
+    "i",
+    "an",
+    "as",
+    "at",
+    "be",
+    "by",
+    "do",
+    "go",
+    "he",
+    "if",
+    "in",
+    "is",
+    "it",
+    "me",
+    "my",
+    "no",
+    "of",
+    "on",
+    "or",
+    "so",
+    "to",
+    "up",
+    "us",
+    "we",
+}
+
 
 def redact_social_pii(text: str) -> tuple[str, int]:
     """Scrub @handles, emails, and phone numbers from screenshot OCR output."""
@@ -41,7 +69,6 @@ def redact_social_pii(text: str) -> tuple[str, int]:
 
     def _sub_phone(m: re.Match[str]) -> str:
         nonlocal count
-        # Avoid redacting short years or helpline 14446
         digits = re.sub(r"\D", "", m.group(0))
         if len(digits) < 7 or digits == "14446":
             return m.group(0)
@@ -62,6 +89,86 @@ def _resolve_ocr_lang() -> str:
     except Exception:
         pass
     return "eng"
+
+
+def _is_clean_ocr_word(word: str, conf_0_to_100: float) -> bool:
+    """Filter out decorative icon/border OCR garbage while keeping real words & PII tokens."""
+    stripped = word.strip(".,!?;:\"'()[]")
+    if not stripped:
+        return False
+    # Always retain @handles, emails, phones, or Malayalam script so PII redaction sees them
+    if word.startswith("@") or "@" in word or re.search(r"[\u0D00-\u0D7F]", word):
+        return True
+    if any(ch.isdigit() for ch in stripped) and len(stripped) >= 4:
+        return True
+    if conf_0_to_100 >= 0 and conf_0_to_100 < 35:
+        return False
+
+    alpha_count = sum(1 for ch in stripped if ch.isalpha())
+    if alpha_count == 0:
+        return False
+    if alpha_count / max(1, len(stripped)) < 0.7:
+        return False
+    if len(stripped) == 1 and stripped.lower() not in {"a", "i"}:
+        return False
+    if len(stripped) == 2 and stripped.lower() not in _SHORT_VALID_WORDS:
+        return False
+    # Reject random all-caps OCR noise like "AVSSIMIO*O" or "TBP" if low confidence
+    if stripped.isupper() and len(stripped) >= 5 and conf_0_to_100 < 75:
+        return False
+    return True
+
+
+def _run_ocr_pass(
+    gray_img: np.ndarray,
+    *,
+    scale: int,
+    ocr_lang: str,
+) -> tuple[float, dict[tuple[int, int, int], list[tuple[str, float, list[int]]]]]:
+    data = pytesseract.image_to_data(
+        gray_img, lang=ocr_lang, config="--psm 6", output_type=pytesseract.Output.DICT
+    )
+    lines_map: dict[tuple[int, int, int], list[tuple[str, float, list[int]]]] = {}
+    score_sum = 0.0
+    n_boxes = len(data.get("text", []))
+    for i in range(n_boxes):
+        word = str(data["text"][i]).strip()
+        if not word:
+            continue
+        conf_raw = float(data["conf"][i])
+        if not _is_clean_ocr_word(word, conf_raw):
+            continue
+        conf = max(0.0, conf_raw / 100.0) if conf_raw >= 0 else 0.5
+        score_sum += conf * len(word)
+        key = (int(data["block_num"][i]), int(data["par_num"][i]), int(data["line_num"][i]))
+        bbox = [
+            int(data["left"][i]) // scale,
+            int(data["top"][i]) // scale,
+            int(data["width"][i]) // scale,
+            int(data["height"][i]) // scale,
+        ]
+        lines_map.setdefault(key, []).append((word, conf, bbox))
+    return score_sum, lines_map
+
+
+def _is_meaningful_line(line_text: str) -> bool:
+    """Reject lines that are mostly short symbol/OCR artifacts rather than readable text."""
+    cleaned = re.sub(r"\[REDACTED_(?:HANDLE|EMAIL|PHONE)\]", "", line_text).strip()
+    if "[REDACTED_" in line_text and not cleaned:
+        return True
+    words = [
+        w for w in cleaned.split() if any(ch.isalpha() or "\u0d00" <= ch <= "\u0d7f" for ch in w)
+    ]
+    if not words:
+        return False
+    # Require either >= 2 real words (with at least one >= 3 chars) or one clear >= 4-char word
+    long_words = [w for w in words if len(w.strip(".,!?;:\"'")) >= 3]
+    if not long_words:
+        return False
+    # Reject lines where majority of words are shouting/garbled 1-2 char fragments
+    if len(words) >= 4 and len(long_words) / len(words) < 0.45:
+        return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -87,11 +194,10 @@ def extract_social_screenshot(
     max_bytes: int = 10 * 1024 * 1024,
     crop_box: tuple[float, float, float, float] | None = None,
 ) -> ScreenshotExtraction:
-    """Validate screenshot, optionally apply normalized crop, extract regions & redact PII."""
+    """Validate screenshot, run dual-polarity OCR (light & dark bg), filter noise & redact PII."""
     img: Image.Image = validate_and_load_image(raw_bytes, filename=filename, max_bytes=max_bytes)
     if crop_box is not None:
         x1, y1, x2, y2 = crop_box
-        # Support normalized [0..1] crop coordinates safely clamped
         left = max(0, min(img.width - 10, int(x1 * img.width)))
         top = max(0, min(img.height - 10, int(y1 * img.height)))
         right = max(left + 10, min(img.width, int(x2 * img.width)))
@@ -110,26 +216,16 @@ def extract_social_screenshot(
         else gray
     )
     ocr_lang = _resolve_ocr_lang()
-    data = pytesseract.image_to_data(
-        proc, lang=ocr_lang, config="--psm 6", output_type=pytesseract.Output.DICT
-    )
 
-    lines_map: dict[tuple[int, int, int], list[tuple[str, float, list[int]]]] = {}
-    n_boxes = len(data.get("text", []))
-    for i in range(n_boxes):
-        word = str(data["text"][i]).strip()
-        if not word:
-            continue
-        conf_raw = float(data["conf"][i])
-        conf = max(0.0, conf_raw / 100.0) if conf_raw >= 0 else 0.0
-        key = (int(data["block_num"][i]), int(data["par_num"][i]), int(data["line_num"][i]))
-        bbox = [
-            int(data["left"][i]) // scale,
-            int(data["top"][i]) // scale,
-            int(data["width"][i]) // scale,
-            int(data["height"][i]) // scale,
-        ]
-        lines_map.setdefault(key, []).append((word, conf, bbox))
+    # Run normal (dark-on-light) and inverted (light-on-dark) passes; pick stronger readable text
+    score_norm, map_norm = _run_ocr_pass(proc, scale=scale, ocr_lang=ocr_lang)
+    mean_luma = float(np.mean(proc))
+    if mean_luma < 145 or score_norm < 35.0:
+        inverted = cv2.bitwise_not(proc)
+        score_inv, map_inv = _run_ocr_pass(inverted, scale=scale, ocr_lang=ocr_lang)
+        lines_map = map_inv if score_inv > score_norm else map_norm
+    else:
+        lines_map = map_norm
 
     regions: list[PostRegion] = []
     claim_lines: list[str] = []
@@ -138,8 +234,13 @@ def extract_social_screenshot(
 
     for idx, (_key, items) in enumerate(lines_map.items(), start=1):
         line_raw = " ".join(w for w, _c, _b in items)
+        line_raw = re.sub(r"^[^\w\u0D00-\u0D7F@\"'\[+]+", "", line_raw).strip()
+        if not line_raw:
+            continue
         line_redacted, pii_cnt = redact_social_pii(line_raw)
         total_pii += pii_cnt
+        if not _is_meaningful_line(line_redacted):
+            continue
 
         confs = [c for _w, c, _b in items if c > 0]
         avg_conf = round(sum(confs) / len(confs), 2) if confs else None
@@ -166,7 +267,7 @@ def extract_social_screenshot(
 
         regions.append(
             PostRegion(
-                region_id=f"r{idx}",
+                region_id=f"r{len(regions) + 1}",
                 region_type=rtype,
                 text=line_redacted,
                 ocr_confidence=avg_conf,

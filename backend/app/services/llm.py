@@ -46,25 +46,25 @@ def _unwrap_untrusted(text: str) -> str:
 
 
 def _split_atomic_claims(text: str) -> list[str]:
-    """Split multi-sentence / compound clause posts into atomic claims."""
+    """Split multi-sentence / newline / compound clause posts into atomic claims."""
     unwrapped = _unwrap_untrusted(text)
     unwrapped = re.sub(r"\[REDACTED_(?:HANDLE|EMAIL|PHONE)\]", " ", unwrapped)
-    cleaned = " ".join(unwrapped.split())
-    raw_parts = re.split(r"(?<=[.!?।])\s+|;\s+", cleaned)
+    raw_lines = [ln.strip() for ln in unwrapped.splitlines() if ln.strip()]
     claims: list[str] = []
-    for part in raw_parts:
-        # Only split on ' and ' when both sides look like full clauses (>= 4 words each)
-        match = re.search(r"\s+\band\b\s+", part, flags=re.I)
-        if match:
-            left = part[: match.start()].strip(" .,")
-            right = part[match.end() :].strip(" .,")
-            if len(left.split()) >= 4 and len(right.split()) >= 4:
-                claims.extend([left, right])
-                continue
-        s = part.strip(" .")
-        if len(s) >= 4:
-            claims.append(s)
-    return claims or ([cleaned] if cleaned else [])
+    for line in raw_lines:
+        raw_parts = re.split(r"(?<=[.!?।])\s+|;\s+", line)
+        for part in raw_parts:
+            match = re.search(r"\s+\band\b\s+", part, flags=re.I)
+            if match:
+                left = part[: match.start()].strip(" .,")
+                right = part[match.end() :].strip(" .,")
+                if len(left.split()) >= 4 and len(right.split()) >= 4:
+                    claims.extend([left, right])
+                    continue
+            s = re.sub(r"^[^\w\u0D00-\u0D7F]+", "", part).strip(" .")
+            if len(s) >= 6 and sum(1 for c in s if c.isalpha() or "\u0d00" <= c <= "\u0d7f") >= 5:
+                claims.append(s)
+    return claims or ([" ".join(unwrapped.split())] if unwrapped.strip() else [])
 
 
 def _is_non_verifiable_or_ambiguous(claim: str) -> tuple[bool, str | None]:
@@ -101,6 +101,12 @@ _POSITIVE_SAFETY_CUES = (
     "overnight",
     "cures",
     "safe for teens",
+    "reduces stress",
+    "relieves stress",
+    "keeps you calm",
+    "helps you relax",
+    "feel calm",
+    "improves focus",
     "surakshitam",
     "ottamooli",
     "സുരക്ഷിത",
@@ -117,6 +123,11 @@ _NEGATIVE_RISK_CUES = (
     "fatal",
     "cannot cure",
     "no unverified",
+    "does not eliminate",
+    "worsening stress",
+    "higher baseline anxiety",
+    "confuse temporary relief",
+    "carcinogen",
     "തെറ്റാണ്",
     "ദോഷകര",
     "അപകട",
@@ -167,6 +178,13 @@ def _assess_chunk_against_claim(claim_text: str, chunk_text: str) -> tuple[str, 
         ("ഒറ്റമൂലി", "miracle"),
         ("surakshit", "harmless"),
         ("സുരക്ഷിത", "harmless"),
+        ("smok", "tobacco"),
+        ("cigar", "tobacco"),
+        ("nicotin", "tobacco"),
+        ("relax", "stress"),
+        ("calm", "stress"),
+        ("anxiet", "stress"),
+        ("focus", "concentration"),
         ("teens", "adolescent"),
         ("teenagers", "adolescent"),
         ("adolescence", "adolescent"),
@@ -210,6 +228,14 @@ def _assess_chunk_against_claim(claim_text: str, chunk_text: str) -> tuple[str, 
 
     c_low = claim_text.lower()
     p_low = chunk_text.lower()
+
+    if ("vaping" in c_low or "e-cigarette" in c_low) and (
+        "vaping" not in p_low and "e-cigarette" not in p_low
+    ):
+        return (
+            "CONTEXT_ONLY",
+            "Passage covers combustible tobacco or nicotine generally rather than e-cigarettes specifically.",
+        )
 
     if any(k in p_low for k in _CONTEXT_MIXED_CUES) and (
         "vaping" in c_low or "e-cigarette" in c_low
