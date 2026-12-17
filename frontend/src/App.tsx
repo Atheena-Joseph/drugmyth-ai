@@ -4,13 +4,21 @@ import { AboutPage } from "./pages/AboutPage";
 import { AdminPage } from "./pages/AdminPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LibraryPage } from "./pages/LibraryPage";
+import { ProductVerifyPage } from "./pages/ProductVerifyPage";
 import { VerifyPage } from "./pages/VerifyPage";
 import type { HealthStatus } from "./types/api";
 
-type PageTab = "verify" | "library" | "dashboard" | "admin" | "about";
+type PageTab =
+  | "verify"
+  | "product"
+  | "library"
+  | "dashboard"
+  | "admin"
+  | "about";
 
 const TABS: { id: PageTab; label: string }[] = [
   { id: "verify", label: "Verify Claim" },
+  { id: "product", label: "Check Medicine / Product" },
   { id: "library", label: "Knowledge Library" },
   { id: "dashboard", label: "Research Dashboard" },
   { id: "admin", label: "Admin & Account" },
@@ -58,8 +66,8 @@ export function App() {
                 DrugMyth AI
               </h1>
               <p className="text-sm text-slate-600">
-                Evidence-based drug misinformation verification (English,
-                മലയാളം, Manglish)
+                Evidence-based drug misinformation & regulatory product
+                screening (English, മലയാളം, Manglish)
               </p>
             </div>
 
@@ -106,7 +114,12 @@ export function App() {
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
-        {activeTab === "verify" && <VerifyPage authToken={authToken} />}
+        <div className={activeTab === "verify" ? "" : "hidden"}>
+          <VerifyPage authToken={authToken} />
+        </div>
+        <div className={activeTab === "product" ? "" : "hidden"}>
+          <ProductVerifyPage />
+        </div>
         {activeTab === "library" && <LibraryPage />}
         {activeTab === "dashboard" && (
           <DashboardPage authToken={authToken} userRole={userRole} />

@@ -240,33 +240,75 @@ class MockLLMProvider(BaseLLMProvider):
             evidence_ids = list(payload.get("evidence_ids", []))
             lang = str(payload.get("language", "en"))
             limitations = list(payload.get("limitations", []))
-            if verdict == "SUPPORTED":
+            supporting_passages: list[dict[str, Any]] = list(
+                payload.get("supporting_passages", [])
+            )
+            refuting_passages: list[dict[str, Any]] = list(
+                payload.get("refuting_passages", [])
+            )
+            context_passages: list[dict[str, Any]] = list(
+                payload.get("context_passages", [])
+            )
+
+            def _extract_key_findings(items: list[dict[str, Any]], max_items: int = 2) -> list[str]:
+                findings: list[str] = []
+                for item in items[:max_items]:
+                    raw_txt = _unwrap_untrusted(str(item.get("text", "")))
+                    lines = [
+                        ln.strip()
+                        for ln in raw_txt.split("\n")
+                        if ln.strip() and not ln.strip().startswith("Synthetic Public-Health Fixture")
+                    ]
+                    body = " ".join(lines)
+                    sentences = [s.strip() for s in re.split(r"(?<=[.!?।])\s+", body) if len(s.strip()) > 15]
+                    snippet = " ".join(sentences[:2]) if sentences else body[:240]
+                    org = str(item.get("organization", "Approved source"))
+                    sec = str(item.get("page_or_section", "Document"))
+                    findings.append(f"{org} ({sec}): {snippet}")
+                return findings
+
+            supp_notes = _extract_key_findings(supporting_passages)
+            ref_notes = _extract_key_findings(refuting_passages)
+            ctx_notes = _extract_key_findings(context_passages)
+
+            if verdict == "SUPPORTED" and supp_notes:
+                joined = " ".join(supp_notes)
                 explanation = (
-                    "അംഗീകൃത പൊതുജനാരോഗ്യ രേഖകളിലെ തെളിവുകൾ ഈ പ്രസ്താവനയെ പിന്തുണയ്ക്കുന്നു."
+                    f"അംഗീകൃത പൊതുജനാരോഗ്യ രേഖകൾ ഈ പ്രസ്താവനയെ പിന്തുണയ്ക്കുന്നു. {joined}"
                     if lang == "ml"
-                    else "Retrieved passages from approved public-health sources support this factual claim."
+                    else f"Evidence from the approved corpus supports this claim. {joined}"
                 )
-            elif verdict == "REFUTED_MISLEADING":
+            elif verdict == "REFUTED_MISLEADING" and ref_notes:
+                joined = " ".join(ref_notes)
                 explanation = (
-                    "അംഗീകൃത പൊതുജനാരോഗ്യ രേഖകൾ ഈ പ്രസ്താവനയെ ഖണ്ഡിക്കുന്നു; ഇത് തെറ്റിദ്ധരിപ്പിക്കുന്നതാണ്."
+                    f"അംഗീകൃത പൊതുജനാരോഗ്യ രേഖകൾ ഈ പ്രസ്താവനയെ ഖണ്ഡിക്കുന്നു. {joined}"
                     if lang == "ml"
-                    else "Retrieved passages from approved public-health sources contradict this claim."
+                    else f"Retrieved public-health evidence contradicts this claim. {joined}"
                 )
-            elif verdict == "MIXED_CONTEXT_DEPENDENT":
+            elif verdict == "MIXED_CONTEXT_DEPENDENT" and (supp_notes or ref_notes or ctx_notes):
+                parts = [*supp_notes, *ref_notes, *ctx_notes]
                 explanation = (
-                    "Evidence is context-dependent: retrieved sources show both partial risk reduction in specific adult groups and documented harms or dependence risks."
+                    "Retrieved evidence shows context-dependent or mixed findings rather than an unqualified conclusion. "
+                    + " ".join(parts[:2])
                 )
             elif verdict == "NOT_VERIFIABLE":
-                explanation = "No specific verifiable factual assertion was provided."
+                explanation = (
+                    f"The input ('{claim_text[:100]}') does not present a specific, testable factual proposition."
+                )
             else:
                 explanation = (
-                    "ലഭ്യമായ രേഖകളിൽ ഈ പ്രസ്താവന സ്ഥിരീകരിക്കാൻ മതിയായ തെളിവുകൾ കണ്ടെത്താനായില്ല."
+                    f"ലഭ്യമായ രേഖകളിൽ '{claim_text[:80]}' സംബന്ധിച്ച നേരിട്ടുള്ള തെളിവുകൾ കണ്ടെത്താനായില്ല."
                     if lang == "ml"
-                    else "Insufficient direct evidence was found in the approved corpus to confirm or refute this claim."
+                    else (
+                        f"No direct supporting or refuting passages for '{claim_text[:100]}' "
+                        "were found in the currently indexed public-health corpus."
+                    )
                 )
 
             if payload.get("mode") == "mock":
-                limitations.append("Generated in offline deterministic mock mode using fixture corpus.")
+                limitations.append(
+                    "Synthesized in deterministic offline mode directly from retrieved corpus passages."
+                )
 
             return schema.model_validate(
                 {

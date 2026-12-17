@@ -422,6 +422,36 @@ class AgenticVerifier:
                 if s.relation != EvidenceRelation.INSUFFICIENT
             ][:6]
 
+            def _passage_summary(
+                cid: str,
+                chunks_map: dict[str, RetrievedChunk] = claim_chunks,
+            ) -> dict[str, str]:
+                ch = chunks_map[cid]
+                return {
+                    "chunk_id": cid,
+                    "organization": ch.organization,
+                    "title": ch.title,
+                    "page_or_section": ch.page_or_section,
+                    "date": ch.date or "",
+                    "text": delimit_untrusted(cid, ch.text),
+                }
+
+            supporting_passages = [
+                _passage_summary(cid)
+                for cid in cited_ids
+                if relations_for_claim.get(cid) == EvidenceRelation.SUPPORTING
+            ]
+            refuting_passages = [
+                _passage_summary(cid)
+                for cid in cited_ids
+                if relations_for_claim.get(cid) == EvidenceRelation.REFUTING
+            ]
+            context_passages = [
+                _passage_summary(cid)
+                for cid in cited_ids
+                if relations_for_claim.get(cid) == EvidenceRelation.CONTEXT_ONLY
+            ]
+
             # Report & Citation Agent + Mandatory Deterministic Validator
             raw_report = self._llm.generate_structured(
                 task_name="synthesize_report",
@@ -429,6 +459,9 @@ class AgenticVerifier:
                     "claim_text": claim.text,
                     "proposed_verdict": proposed_verdict.value,
                     "evidence_ids": cited_ids,
+                    "supporting_passages": supporting_passages,
+                    "refuting_passages": refuting_passages,
+                    "context_passages": context_passages,
                     "language": lang_res.chosen_language,
                     "limitations": limitations,
                     "mode": mode,
@@ -475,6 +508,22 @@ class AgenticVerifier:
                     )
                 )
 
+            supp_ids = [
+                cid
+                for cid in validated.evidence_ids
+                if relations_for_claim.get(cid) == EvidenceRelation.SUPPORTING
+            ]
+            ref_ids = [
+                cid
+                for cid in validated.evidence_ids
+                if relations_for_claim.get(cid) == EvidenceRelation.REFUTING
+            ]
+            ctx_ids = [
+                cid
+                for cid in validated.evidence_ids
+                if relations_for_claim.get(cid) == EvidenceRelation.CONTEXT_ONLY
+            ]
+
             claim_results.append(
                 ClaimResultResponse(
                     claim_id=claim.claim_id,
@@ -482,6 +531,9 @@ class AgenticVerifier:
                     verdict=validated.verdict,
                     explanation=validated.explanation,
                     evidence_ids=validated.evidence_ids,
+                    supporting_evidence_ids=supp_ids,
+                    contradictory_evidence_ids=ref_ids,
+                    contextual_evidence_ids=ctx_ids,
                     limitations=validated.limitations,
                     confidence=None,
                 )

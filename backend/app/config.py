@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     enable_provenance_graph: bool = True
     ephemeral_ttl_hours: int = Field(default=24, ge=1, le=168)
     rate_limit_per_minute: int = Field(default=60, ge=5, le=1000)
+    enable_live_openfda: bool = False
+    max_image_bytes: int = Field(default=8 * 1024 * 1024, ge=102400, le=20 * 1024 * 1024)
 
 
 @lru_cache

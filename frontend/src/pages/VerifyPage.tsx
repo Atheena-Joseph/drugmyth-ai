@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import {
   ApiError,
   deleteVerificationRun,
@@ -48,12 +48,19 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
   const [result, setResult] = useState<VerificationResult | null>(null);
   const [deletedNotice, setDeletedNotice] = useState<string | null>(null);
 
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim()) {
       setError("Please enter a claim or statement to verify.");
       return;
     }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setError(null);
     setDeletedNotice(null);
@@ -65,9 +72,15 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
           save_history: Boolean(authToken && saveHistory),
         },
         authToken,
+        controller.signal,
       );
-      setResult(res);
+      if (!controller.signal.aborted) {
+        setResult(res);
+      }
     } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       if (err instanceof ApiError && err.status === 503) {
         setError(
           `Service temporarily unavailable (${err.code}): ${err.message}. Please retry shortly.`,
@@ -78,8 +91,21 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
         setError("Verification request failed.");
       }
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        setLoading(false);
+      }
     }
+  };
+
+  const handleClear = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setText("");
+    setResult(null);
+    setError(null);
+    setDeletedNotice(null);
+    setLoading(false);
+    textareaRef.current?.focus();
   };
 
   const handleDeleteRun = async (runId: string) => {
@@ -134,6 +160,7 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
               Claim or post text
             </label>
             <textarea
+              ref={textareaRef}
               id="claim-input"
               rows={4}
               maxLength={4000}
@@ -185,13 +212,22 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
               </label>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="rounded-lg bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
-            >
-              {loading ? "Verifying evidence..." : "Verify Claim"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleClear}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Clear
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="rounded-lg bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
+              >
+                {loading ? "Verifying evidence..." : "Verify Claim"}
+              </button>
+            </div>
           </div>
         </form>
 

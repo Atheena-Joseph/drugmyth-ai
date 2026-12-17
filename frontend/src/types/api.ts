@@ -48,6 +48,9 @@ export interface ClaimResult {
   verdict: Verdict;
   explanation: string;
   evidence_ids: string[];
+  supporting_evidence_ids: string[];
+  contradictory_evidence_ids: string[];
+  contextual_evidence_ids: string[];
   limitations: string[];
   confidence: number | null;
   clarification_question: string | null;
@@ -156,4 +159,65 @@ export interface HistoryItem {
   mode: "mock" | "live";
   created_at: string;
   preview: string;
+}
+
+export type ProductVerdict =
+  | "REGULATORY_ALERT_MATCH"
+  | "POSSIBLE_MATCH"
+  | "PACKAGING_DISCREPANCY"
+  | "NO_MATCHING_ALERT"
+  | "INSUFFICIENT_INFORMATION";
+
+export interface ExtractedPackagingInfo {
+  product_name: string | null;
+  manufacturer: string | null;
+  batch_number: string | null;
+  manufacturing_date: string | null;
+  expiry_date: string | null;
+  barcode_or_qr: string | null;
+  barcode_format: string | null;
+  raw_ocr_text: string;
+  image_width: number;
+  image_height: number;
+  sharpness_score: number;
+}
+
+export interface PackagingDiscrepancy {
+  code: string;
+  severity: "warning" | "critical";
+  description: string;
+}
+
+export interface RegulatoryAlertMatch {
+  alert_id: string;
+  source_agency: "CDSCO" | "WHO" | "openFDA";
+  match_strength: "exact_batch_and_product" | "partial_identifier";
+  product_name: string;
+  manufacturer: string;
+  batch_number: string;
+  reason: string;
+  issued_date: string;
+  url: string;
+  is_live_api: boolean;
+}
+
+export interface RegulatorySourceChecked {
+  agency: string;
+  name: string;
+  url: string;
+  status: string;
+}
+
+export interface ProductVerificationResponse {
+  id: string;
+  verdict: ProductVerdict;
+  summary: string;
+  extracted: ExtractedPackagingInfo;
+  discrepancies: PackagingDiscrepancy[];
+  matched_alerts: RegulatoryAlertMatch[];
+  sources_checked: RegulatorySourceChecked[];
+  limitations: string[];
+  non_authenticity_notice: string;
+  trace: TraceStep[];
+  mode: "mock" | "live";
 }

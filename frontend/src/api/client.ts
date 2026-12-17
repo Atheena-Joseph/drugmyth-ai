@@ -4,6 +4,7 @@ import type {
   HealthStatus,
   HistoryItem,
   LanguageCode,
+  ProductVerificationResponse,
   SourceSummary,
   VerificationResult,
 } from "../types/api";
@@ -68,6 +69,7 @@ export async function fetchHealth(signal?: AbortSignal): Promise<HealthStatus> {
 export async function submitVerification(
   payload: { text: string; language: LanguageCode; save_history: boolean },
   token?: string | null,
+  signal?: AbortSignal,
 ): Promise<VerificationResult> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -78,9 +80,23 @@ export async function submitVerification(
     method: "POST",
     headers,
     body: JSON.stringify(payload),
+    signal,
   });
   if (!resp.ok) throw await parseError(resp);
   return (await resp.json()) as VerificationResult;
+}
+
+export async function analyzeProductImage(
+  formData: FormData,
+  signal?: AbortSignal,
+): Promise<ProductVerificationResponse> {
+  const resp = await fetch(`${API_BASE_URL}/api/v1/products/analyze`, {
+    method: "POST",
+    body: formData,
+    signal,
+  });
+  if (!resp.ok) throw await parseError(resp);
+  return (await resp.json()) as ProductVerificationResponse;
 }
 
 export async function deleteVerificationRun(

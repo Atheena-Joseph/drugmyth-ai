@@ -10,6 +10,7 @@ from app.api.admin import router as admin_router
 from app.api.auth import router as auth_router
 from app.api.evaluations import router as evaluations_router
 from app.api.health import router as health_router
+from app.api.products import router as products_router
 from app.api.sources import router as sources_router
 from app.api.verify import router as verify_router
 from app.config import get_settings
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     app.include_router(sources_router)
     app.include_router(admin_router)
     app.include_router(evaluations_router)
+    app.include_router(products_router)
     return app
 
 

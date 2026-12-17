@@ -42,6 +42,9 @@ class ClaimResultResponse(BaseModel):
     verdict: Verdict
     explanation: str
     evidence_ids: list[str] = Field(default_factory=list)
+    supporting_evidence_ids: list[str] = Field(default_factory=list)
+    contradictory_evidence_ids: list[str] = Field(default_factory=list)
+    contextual_evidence_ids: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
     confidence: float | None = None
     clarification_question: str | None = None

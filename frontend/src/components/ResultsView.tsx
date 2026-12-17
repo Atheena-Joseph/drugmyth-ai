@@ -14,6 +14,44 @@ const RELATION_STYLE: Record<string, string> = {
   INSUFFICIENT: "bg-slate-100 text-slate-700 border-slate-200",
 };
 
+function EvidencePassageCard({ ev }: { ev: EvidenceItem }) {
+  return (
+    <div className="rounded-md bg-white border border-slate-200 p-3 text-xs space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold text-navy-900">
+          {ev.organization} — {ev.title}
+        </span>
+        <span
+          className={`rounded border px-2 py-0.5 font-medium ${
+            RELATION_STYLE[ev.relation] ?? ""
+          }`}
+        >
+          {ev.relation}
+        </span>
+      </div>
+      <p className="text-slate-700 leading-relaxed" lang={ev.language}>
+        “{ev.excerpt}”
+      </p>
+      <div className="flex flex-wrap items-center gap-3 text-slate-500">
+        <span>Section: {ev.page_or_section}</span>
+        {ev.date && <span>Date: {ev.date}</span>}
+        <span>Lang: {ev.language}</span>
+        {ev.translation_note && (
+          <span className="text-teal-700 font-medium">{ev.translation_note}</span>
+        )}
+        <a
+          href={ev.url}
+          target="_blank"
+          rel="noreferrer"
+          className="text-teal-700 underline hover:text-teal-900"
+        >
+          View source
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
   const [showTrace, setShowTrace] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
@@ -125,95 +163,118 @@ export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
         <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600">
           Claim-Level Findings ({result.claims.length})
         </h3>
-        {result.claims.map((claim) => (
-          <article
-            key={claim.claim_id}
-            className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-500 uppercase">
-                Claim {claim.claim_id}
-              </span>
-              <VerdictBadge verdict={claim.verdict} />
-            </div>
+        {result.claims.map((claim) => {
+          const supportingIds =
+            claim.supporting_evidence_ids ??
+            claim.evidence_ids.filter(
+              (id) => evidenceMap.get(id)?.relation === "SUPPORTING",
+            );
+          const refutingIds =
+            claim.contradictory_evidence_ids ??
+            claim.evidence_ids.filter(
+              (id) => evidenceMap.get(id)?.relation === "REFUTING",
+            );
+          const contextIds =
+            claim.contextual_evidence_ids ??
+            claim.evidence_ids.filter(
+              (id) => evidenceMap.get(id)?.relation === "CONTEXT_ONLY",
+            );
 
-            <p className="text-base font-medium text-navy-900" lang={result.language}>
-              {claim.text}
-            </p>
-            <p className="text-sm text-slate-700 leading-relaxed">
-              {claim.explanation}
-            </p>
-
-            {claim.clarification_question && (
-              <div className="rounded-md bg-teal-50 border border-teal-200 p-3 text-sm text-teal-900">
-                <strong>Clarification requested:</strong>{" "}
-                {claim.clarification_question}
+          return (
+            <article
+              key={claim.claim_id}
+              className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-500 uppercase">
+                  Claim {claim.claim_id}
+                </span>
+                <VerdictBadge verdict={claim.verdict} />
               </div>
-            )}
 
-            {claim.limitations.length > 0 && (
-              <ul className="list-disc list-inside text-xs text-slate-600 space-y-1">
-                {claim.limitations.map((lim, idx) => (
-                  <li key={idx}>{lim}</li>
-                ))}
-              </ul>
-            )}
+              <p className="text-base font-medium text-navy-900" lang={result.language}>
+                {claim.text}
+              </p>
 
-            {claim.evidence_ids.length > 0 && (
-              <div className="pt-2 space-y-2">
-                <p className="text-xs font-semibold text-slate-600">
-                  Cited Passages ({claim.evidence_ids.length})
+              <div className="rounded-md bg-white border border-slate-200 p-3 space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Detailed Scientific Explanation
                 </p>
-                <div className="grid grid-cols-1 gap-2">
-                  {claim.evidence_ids.map((eid) => {
-                    const ev = evidenceMap.get(eid);
-                    if (!ev) return null;
-                    return (
-                      <div
-                        key={eid}
-                        className="rounded-md bg-white border border-slate-200 p-3 text-xs space-y-1.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-semibold text-navy-900">
-                            {ev.organization} — {ev.title}
-                          </span>
-                          <span
-                            className={`rounded border px-2 py-0.5 font-medium ${
-                              RELATION_STYLE[ev.relation] ?? ""
-                            }`}
-                          >
-                            {ev.relation}
-                          </span>
-                        </div>
-                        <p className="text-slate-700 leading-relaxed" lang={ev.language}>
-                          “{ev.excerpt}”
-                        </p>
-                        <div className="flex flex-wrap items-center gap-3 text-slate-500">
-                          <span>Section: {ev.page_or_section}</span>
-                          {ev.date && <span>Date: {ev.date}</span>}
-                          <span>Lang: {ev.language}</span>
-                          {ev.translation_note && (
-                            <span className="text-teal-700 font-medium">
-                              {ev.translation_note}
-                            </span>
-                          )}
-                          <a
-                            href={ev.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-teal-700 underline hover:text-teal-900"
-                          >
-                            View source
-                          </a>
-                        </div>
-                      </div>
-                    );
-                  })}
+                <p className="text-sm text-slate-800 leading-relaxed">
+                  {claim.explanation}
+                </p>
+              </div>
+
+              {claim.clarification_question && (
+                <div className="rounded-md bg-teal-50 border border-teal-200 p-3 text-sm text-teal-900">
+                  <strong>Clarification requested:</strong>{" "}
+                  {claim.clarification_question}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-emerald-900">
+                    Supporting Evidence ({supportingIds.length})
+                  </p>
+                  {supportingIds.length === 0 ? (
+                    <p className="text-xs text-slate-500 italic">
+                      No supporting passages found in checked corpus.
+                    </p>
+                  ) : (
+                    supportingIds.map((eid) => {
+                      const ev = evidenceMap.get(eid);
+                      return ev ? <EvidencePassageCard key={eid} ev={ev} /> : null;
+                    })
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-rose-900">
+                    Contradictory / Refuting Evidence ({refutingIds.length})
+                  </p>
+                  {refutingIds.length === 0 ? (
+                    <p className="text-xs text-slate-500 italic">
+                      No contradictory passages found in checked corpus.
+                    </p>
+                  ) : (
+                    refutingIds.map((eid) => {
+                      const ev = evidenceMap.get(eid);
+                      return ev ? <EvidencePassageCard key={eid} ev={ev} /> : null;
+                    })
+                  )}
                 </div>
               </div>
-            )}
-          </article>
-        ))}
+
+              {contextIds.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-semibold text-amber-900">
+                    Contextual / Nuanced Evidence ({contextIds.length})
+                  </p>
+                  <div className="grid grid-cols-1 gap-2">
+                    {contextIds.map((eid) => {
+                      const ev = evidenceMap.get(eid);
+                      return ev ? <EvidencePassageCard key={eid} ev={ev} /> : null;
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {claim.limitations.length > 0 && (
+                <div className="pt-1">
+                  <p className="text-xs font-semibold text-slate-600 mb-1">
+                    Limitations & Uncertainty
+                  </p>
+                  <ul className="list-disc list-inside text-xs text-slate-600 space-y-1">
+                    {claim.limitations.map((lim, idx) => (
+                      <li key={idx}>{lim}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap gap-3 pt-2 border-t border-slate-200">

@@ -15,6 +15,8 @@ Interactive OpenAPI documentation is served at `GET /docs` when the backend is r
 | `GET` | `/api/v1/sources` | Public | Browse approved & enabled knowledge-library sources |
 | `GET` | `/api/v1/sources/{id}` | Public | Source provenance metadata |
 | `GET` | `/api/v1/evaluations` | Public | Read real recorded benchmark evaluation runs |
+| `POST` | `/api/v1/products/analyze` | Public | Upload medicine packaging image (`JPG/PNG/WEBP`) + optional field overrides for CV/OCR/barcode & CDSCO/WHO/openFDA screening |
+| `GET` | `/api/v1/products/alerts` | Public | Browse curated CDSCO, WHO, and openFDA regulatory alert sources and records |
 | `GET` | `/api/v1/admin/sources` | Admin RBAC | List all sources (including pending/disabled/errors) |
 | `POST` | `/api/v1/admin/sources` | Admin RBAC | Register candidate source (SSRF-validated public URL) |
 | `POST` | `/api/v1/admin/sources/{id}/ingest` | Admin RBAC | Ingest uploaded file or manifest fixture |

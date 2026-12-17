@@ -20,5 +20,5 @@ warn_unused_configs = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["sklearn.*", "yaml", "rank_bm25", "networkx"]
+module = ["sklearn.*", "yaml", "rank_bm25", "networkx", "pytesseract", "cv2", "zxingcpp"]
 ignore_missing_imports = true

@@ -23,6 +23,8 @@ def test_verifiable_claim_has_grounded_citations_and_valid_chunks(client: TestCl
     evidence_ids = {e["chunk_id"] for e in data["evidence"]}
     assert len(cited) >= 1
     assert set(cited).issubset(evidence_ids)
+    assert len(data["claims"][0]["contradictory_evidence_ids"]) >= 1
+    assert "NIDA" in data["claims"][0]["explanation"]
     assert data["claims"][0]["confidence"] is None
 
 

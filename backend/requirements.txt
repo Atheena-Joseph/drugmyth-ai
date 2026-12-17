@@ -13,6 +13,10 @@ networkx==3.4.2
 scikit-learn==1.6.1
 PyJWT==2.10.1
 python-multipart==0.0.20
+pillow==11.1.0
+pytesseract==0.3.13
+opencv-python-headless==4.11.0.86
+zxing-cpp==2.3.0
 pytest==8.3.4
 ruff==0.8.6
 mypy==1.14.1

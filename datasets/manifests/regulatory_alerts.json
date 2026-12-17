@@ -1,0 +1,78 @@
+{
+  "registry_version": "regulatory-alerts-fixture-v1",
+  "note": "Curated educational/testing alert records modeled on public CDSCO, WHO Medical Product Alert, and openFDA Drug Enforcement schemas.",
+  "sources": [
+    {
+      "agency": "CDSCO",
+      "name": "Central Drugs Standard Control Organisation — NSQ & Spurious Drug Alerts",
+      "url": "https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug"
+    },
+    {
+      "agency": "WHO",
+      "name": "WHO Medical Product Alerts (Substandard and Falsified Products)",
+      "url": "https://www.who.int/teams/regulation-prequalification/incidents-and-SF/full-list-of-who-medical-product-alerts"
+    },
+    {
+      "agency": "openFDA",
+      "name": "U.S. FDA Drug Enforcement / Recall API",
+      "url": "https://open.fda.gov/apis/drug/enforcement/"
+    }
+  ],
+  "alerts": [
+    {
+      "alert_id": "CDSCO-NSQ-2025-041",
+      "source_agency": "CDSCO",
+      "product_name": "Paracetamol Tablets IP 500mg",
+      "manufacturer": "Apex Remedies Pvt Ltd",
+      "batch_number": "APX2409B",
+      "reason": "Sample declared Not of Standard Quality (dissolution test failure in CDSCO monthly NSQ fixture record).",
+      "issued_date": "2025-11-18",
+      "url": "https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+      "is_live_api": false
+    },
+    {
+      "alert_id": "CDSCO-SPU-2025-019",
+      "source_agency": "CDSCO",
+      "product_name": "Amoxicillin and Potassium Clavulanate Tablets",
+      "manufacturer": "Medisafe Formulations",
+      "batch_number": "MSF9912X",
+      "reason": "Flagged as suspected spurious batch differing from stated manufacturer packaging records (fixture).",
+      "issued_date": "2025-10-04",
+      "url": "https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+      "is_live_api": false
+    },
+    {
+      "alert_id": "WHO-SF-2024-005",
+      "source_agency": "WHO",
+      "product_name": "Ozempic Semaglutide Injection 1mg",
+      "manufacturer": "Novo Nordisk",
+      "batch_number": "MP6E511",
+      "reason": "WHO Medical Product Alert No. 2/2024 pattern: falsified batches reported with mismatched batch/packaging identifiers.",
+      "issued_date": "2024-06-19",
+      "url": "https://www.who.int/teams/regulation-prequalification/incidents-and-SF/full-list-of-who-medical-product-alerts",
+      "is_live_api": false
+    },
+    {
+      "alert_id": "WHO-SF-2023-008",
+      "source_agency": "WHO",
+      "product_name": "Naturcold Cough Syrup",
+      "manufacturer": "Fraken International",
+      "batch_number": "E22053",
+      "reason": "WHO Medical Product Alert pattern: unacceptable levels of diethylene glycol / ethylene glycol contaminants (fixture).",
+      "issued_date": "2023-07-19",
+      "url": "https://www.who.int/teams/regulation-prequalification/incidents-and-SF/full-list-of-who-medical-product-alerts",
+      "is_live_api": false
+    },
+    {
+      "alert_id": "OPENFDA-2025-D0122",
+      "source_agency": "openFDA",
+      "product_name": "Metformin Hydrochloride Extended-Release 500mg",
+      "manufacturer": "Sunbelt Pharma Corp",
+      "batch_number": "SB77401",
+      "reason": "Class II Recall: presence of NDMA impurity above acceptable daily intake limit (openFDA fixture record).",
+      "issued_date": "2025-03-11",
+      "url": "https://open.fda.gov/apis/drug/enforcement/",
+      "is_live_api": false
+    }
+  ]
+}
