@@ -43,9 +43,29 @@ class HealthResponse(BaseModel):
     environment: str
     mode: Literal["mock", "live"]
     llm_provider: str
+    llm_model: str
     save_history_default: bool
     max_retrieval_rounds: int = Field(ge=1)
     enable_provenance_graph: bool
+
+
+class ModelOptionInfo(BaseModel):
+    """Allowlisted server-side LLM option metadata (never includes keys)."""
+
+    provider: Literal["mock", "groq", "gemini"]
+    model_id: str
+    label: str
+    configured: bool
+    is_default: bool = False
+
+
+class TokenUsageStats(BaseModel):
+    """Non-sensitive token and latency telemetry for a verification run."""
+
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    llm_calls: int = 0
 
 
 class ErrorResponse(BaseModel):

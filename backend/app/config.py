@@ -6,6 +6,12 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+ALLOWED_MODELS_BY_PROVIDER: dict[str, list[str]] = {
+    "mock": ["deterministic-mock-v1"],
+    "groq": ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"],
+    "gemini": ["gemini-2.5-flash", "gemini-2.5-pro"],
+}
+
 
 class Settings(BaseSettings):
     """Typed application settings; secrets stay server-side only."""
@@ -17,10 +23,12 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "DrugMyth AI"
-    app_version: str = "0.2.0"
+    app_version: str = "0.3.0"
     app_env: Literal["development", "test", "production"] = "development"
 
     llm_provider: Literal["mock", "groq", "gemini"] = "mock"
+    groq_api_key: str = Field(default="", repr=False)
+    groq_model: str = "openai/gpt-oss-120b"
     llm_api_key: str = Field(default="", repr=False)
     llm_model: str = ""
     embedding_backend: Literal["hashed_multilingual", "sentence_transformers"] = (
@@ -45,6 +53,28 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = Field(default=60, ge=5, le=1000)
     enable_live_openfda: bool = False
     max_image_bytes: int = Field(default=8 * 1024 * 1024, ge=102400, le=20 * 1024 * 1024)
+
+    def resolve_api_key(self, provider: str | None = None) -> str:
+        """Resolve server-side API key for the requested provider without exposing it."""
+        target = provider or self.llm_provider
+        if target == "groq":
+            return self.groq_api_key or self.llm_api_key
+        if target == "gemini":
+            return self.llm_api_key
+        return ""
+
+    def resolve_model_name(
+        self, provider: str | None = None, override_model: str | None = None
+    ) -> str:
+        """Resolve effective model ID for a provider."""
+        target = provider or self.llm_provider
+        if override_model:
+            return override_model
+        if target == "groq":
+            return self.groq_model or self.llm_model or "openai/gpt-oss-120b"
+        if target == "gemini":
+            return self.llm_model or "gemini-2.5-flash"
+        return "deterministic-mock-v1"
 
 
 @lru_cache

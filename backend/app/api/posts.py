@@ -36,7 +36,7 @@ from app.schemas.posts import (
 )
 from app.schemas.verification import TraceStepResponse
 from app.services.auth import AuthenticatedActor, get_optional_actor
-from app.services.llm import ProviderError, build_llm_provider
+from app.services.llm import DisallowedModelError, ProviderError, build_llm_provider
 from app.services.persistence import persist_verification_run
 from app.services.runtime import AppRuntime, get_runtime, seed_default_corpus_if_empty
 
@@ -192,7 +192,15 @@ def verify_post_screenshot(
         combined_text = f"{combined_text}. {payload.user_context.strip()}"
 
     try:
-        llm = build_llm_provider(settings)
+        llm = (
+            build_llm_provider(
+                settings,
+                provider_override=payload.llm_provider,
+                model_override=payload.llm_model,
+            )
+            if (payload.llm_provider is not None or payload.llm_model is not None)
+            else build_llm_provider(settings)
+        )
         verifier = AgenticVerifier(settings=settings, llm=llm, retriever=runtime.retriever)
         content_res = verifier.run(
             db,
@@ -201,6 +209,11 @@ def verify_post_screenshot(
             save_history=payload.save_history,
             adaptive=True,
         )
+    except DisallowedModelError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "DISALLOWED_MODEL", "message": str(exc)},
+        ) from exc
     except ProviderError as exc:
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

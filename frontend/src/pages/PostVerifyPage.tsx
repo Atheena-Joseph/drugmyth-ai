@@ -14,6 +14,8 @@ import type {
 
 interface PostVerifyPageProps {
   authToken: string | null;
+  selectedProvider: "mock" | "groq" | "gemini";
+  selectedModel: string;
 }
 
 const PROVENANCE_BADGE: Record<
@@ -38,7 +40,11 @@ const PROVENANCE_BADGE: Record<
   },
 };
 
-export function PostVerifyPage({ authToken }: PostVerifyPageProps) {
+export function PostVerifyPage({
+  authToken,
+  selectedProvider,
+  selectedModel,
+}: PostVerifyPageProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [cropTopPct, setCropTopPct] = useState(0);
@@ -157,6 +163,8 @@ export function PostVerifyPage({ authToken }: PostVerifyPageProps) {
           public_post_url: publicPostUrl.trim() || undefined,
           check_provenance: checkProvenance && Boolean(publicPostUrl.trim()),
           save_history: false,
+          llm_provider: selectedProvider,
+          llm_model: selectedModel,
         },
         authToken,
         controller.signal,

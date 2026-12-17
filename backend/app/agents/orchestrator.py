@@ -163,6 +163,9 @@ class AgenticVerifier:
                 retrieval_rounds=0,
                 corpus_version=corpus_ver,
                 mode=mode,
+                llm_provider=self._llm.provider_name,
+                llm_model=self._llm.model_name,
+                token_usage=self._llm.usage,
                 safety_notice=safety.safe_message,
                 save_history=save_history,
             )
@@ -201,6 +204,9 @@ class AgenticVerifier:
                 retrieval_rounds=0,
                 corpus_version=corpus_ver,
                 mode=mode,
+                llm_provider=self._llm.provider_name,
+                llm_model=self._llm.model_name,
+                token_usage=self._llm.usage,
                 safety_notice=(
                     "Knowledge base is unavailable or empty; verification cannot be performed."
                 ),
@@ -638,6 +644,9 @@ class AgenticVerifier:
             retrieval_rounds=total_rounds,
             corpus_version=corpus_ver,
             mode=mode,
+            llm_provider=self._llm.provider_name,
+            llm_model=self._llm.model_name,
+            token_usage=self._llm.usage,
             save_history=save_history,
             graph_edges=all_graph_edges,
         )

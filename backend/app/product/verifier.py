@@ -15,9 +15,11 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.models.entities import ProductAnalysisRecord, RegulatoryAlertRecord
 from app.product.vision import check_packaging_discrepancies, extract_packaging_info
+from app.safety.guards import delimit_untrusted
 from app.schemas.products import (
     ExtractedPackagingInfo,
     PackagingDiscrepancy,
+    ProductAnalysisSummaryOutput,
     ProductExtractResponse,
     ProductVerdict,
     ProductVerificationResponse,
@@ -26,6 +28,7 @@ from app.schemas.products import (
     RegulatorySourceChecked,
 )
 from app.schemas.verification import TraceStepResponse
+from app.services.llm import BaseLLMProvider, build_llm_provider
 from app.services.runtime import resolve_repo_root
 
 
@@ -137,6 +140,7 @@ def _screen_merged_product(
     run_id: str,
     access_token: str | None = None,
     simulate_source_unavailable: bool = False,
+    llm: BaseLLMProvider | None = None,
 ) -> ProductVerificationResponse:
     t2 = time.monotonic()
     checked_ts = datetime.now(UTC).isoformat()
@@ -301,7 +305,44 @@ def _screen_merged_product(
         verdict = ProductVerdict.NO_MATCHING_ALERT
         summary = "No matching alert was found in the sources checked; this does not establish authenticity."
 
-    mode: Literal["mock", "live"] = "mock" if settings.llm_provider == "mock" else "live"
+    llm_instance = llm or build_llm_provider(settings)
+    if verdict not in {ProductVerdict.INSUFFICIENT_INFORMATION, ProductVerdict.SOURCE_UNAVAILABLE}:
+        t_llm = time.monotonic()
+        llm_report = llm_instance.generate_structured(
+            task_name="analyze_product",
+            payload={
+                "verdict": verdict.value,
+                "deterministic_summary": summary,
+                "extracted_identifiers": {
+                    "product_name": delimit_untrusted("product_name", merged.product_name or ""),
+                    "manufacturer": delimit_untrusted("manufacturer", merged.manufacturer or ""),
+                    "batch_number": delimit_untrusted("batch_number", merged.batch_number or ""),
+                    "manufacturing_date": merged.manufacturing_date,
+                    "expiry_date": merged.expiry_date,
+                    "strength_or_form": merged.strength_or_form,
+                    "barcode_or_qr": delimit_untrusted("barcode", merged.barcode_or_qr or ""),
+                },
+                "discrepancies": [d.model_dump() for d in discrepancies],
+                "matched_alerts": [m.model_dump() for m in matched],
+                "limitations": limitations,
+            },
+            schema=ProductAnalysisSummaryOutput,
+            timeout_seconds=settings.request_timeout_seconds,
+        )
+        if llm_report.summary.strip():
+            summary = llm_report.summary.strip()
+        if llm_report.limitations:
+            limitations = list(dict.fromkeys([*limitations, *llm_report.limitations]))
+        trace.append(
+            TraceStepResponse(
+                step="llm_product_reasoning",
+                status="completed",
+                reason_code=f"{llm_instance.provider_name}:{llm_instance.model_name}",
+                duration_ms=int((time.monotonic() - t_llm) * 1000),
+            )
+        )
+
+    mode: Literal["mock", "live"] = "mock" if llm_instance.provider_name == "mock" else "live"
     return ProductVerificationResponse(
         id=run_id,
         verdict=verdict,
@@ -313,6 +354,9 @@ def _screen_merged_product(
         limitations=limitations,
         trace=trace,
         mode=mode,
+        llm_provider=llm_instance.provider_name,
+        llm_model=llm_instance.model_name,
+        token_usage=llm_instance.usage,
         access_token=access_token,
     )
 
@@ -418,12 +462,18 @@ def verify_extracted_product(
         )
     ]
 
+    llm = build_llm_provider(
+        settings,
+        provider_override=confirm.llm_provider,
+        model_override=confirm.llm_model,
+    )
     result = _screen_merged_product(
         settings=settings,
         merged=merged,
         discrepancies=discrepancies,
         trace=trace,
         run_id=analysis_id,
+        llm=llm,
     )
     rec.result_json = result.model_dump_json()
     db.commit()
@@ -438,6 +488,7 @@ def verify_medicine_product(
     secondary_bytes: bytes | None = None,
     secondary_filename: str | None = None,
     overrides: dict[str, str | None] | None = None,
+    llm: BaseLLMProvider | None = None,
 ) -> ProductVerificationResponse:
     """Single-step compatibility wrapper combining extraction + regulatory screening."""
     run_id = f"prod_{uuid.uuid4().hex[:14]}"
@@ -502,4 +553,5 @@ def verify_medicine_product(
         discrepancies=discrepancies,
         trace=trace,
         run_id=run_id,
+        llm=llm,
     )

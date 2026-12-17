@@ -138,6 +138,7 @@ def run_evaluation_suite(
             )
 
         metrics = compute_benchmark_metrics(records)
+        metrics["token_usage"] = llm.usage.model_dump()
         run_row = EvaluationRun(
             id=f"eval_{sys_name}_{uuid.uuid4().hex[:8]}",
             system_name=sys_name,

@@ -9,6 +9,8 @@ import type { LanguageCode, VerificationResult } from "../types/api";
 
 interface VerifyPageProps {
   authToken: string | null;
+  selectedProvider: "mock" | "groq" | "gemini";
+  selectedModel: string;
 }
 
 const EXAMPLE_PROMPTS: { label: string; text: string; lang: LanguageCode }[] = [
@@ -39,7 +41,11 @@ const EXAMPLE_PROMPTS: { label: string; text: string; lang: LanguageCode }[] = [
   },
 ];
 
-export function VerifyPage({ authToken }: VerifyPageProps) {
+export function VerifyPage({
+  authToken,
+  selectedProvider,
+  selectedModel,
+}: VerifyPageProps) {
   const [text, setText] = useState("");
   const [language, setLanguage] = useState<LanguageCode>("auto");
   const [saveHistory, setSaveHistory] = useState(false);
@@ -76,6 +82,8 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
           text: text.trim(),
           language,
           save_history: Boolean(authToken && saveHistory),
+          llm_provider: selectedProvider,
+          llm_model: selectedModel,
         },
         authToken,
         controller.signal,

@@ -4,6 +4,7 @@ import type {
   HealthStatus,
   HistoryItem,
   LanguageCode,
+  ModelOptionInfo,
   PostExtractResponse,
   PostVerifyResponse,
   ProductExtractResponse,
@@ -69,8 +70,24 @@ export async function fetchHealth(signal?: AbortSignal): Promise<HealthStatus> {
   return (await resp.json()) as HealthStatus;
 }
 
+export async function fetchModels(signal?: AbortSignal): Promise<ModelOptionInfo[]> {
+  const resp = await fetch(`${API_BASE_URL}/api/v1/models`, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (!resp.ok) return [];
+  return (await resp.json()) as ModelOptionInfo[];
+}
+
 export async function submitVerification(
-  payload: { text: string; language: LanguageCode; save_history: boolean },
+  payload: {
+    text: string;
+    language: LanguageCode;
+    save_history: boolean;
+    llm_provider?: "mock" | "groq" | "gemini";
+    llm_model?: string;
+  },
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<VerificationResult> {
@@ -168,6 +185,8 @@ export async function verifyPostScreenshot(
     public_post_url?: string;
     check_provenance: boolean;
     save_history: boolean;
+    llm_provider?: "mock" | "groq" | "gemini";
+    llm_model?: string;
   },
   authToken?: string | null,
   signal?: AbortSignal,

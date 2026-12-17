@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.common import TokenUsageStats
 from app.schemas.verification import TraceStepResponse
 
 
@@ -98,6 +99,15 @@ class ProductVerifyConfirmRequest(BaseModel):
     strength_or_form: str | None = None
     country_market: str | None = None
     barcode_or_qr: str | None = None
+    llm_provider: Literal["mock", "groq", "gemini"] | None = None
+    llm_model: str | None = None
+
+
+class ProductAnalysisSummaryOutput(BaseModel):
+    """Structured LLM slot for text-only regulatory product screening explanation."""
+
+    summary: str
+    limitations: list[str] = Field(default_factory=list)
 
 
 class ProductVerificationResponse(BaseModel):
@@ -119,4 +129,7 @@ class ProductVerificationResponse(BaseModel):
     )
     trace: list[TraceStepResponse] = Field(default_factory=list)
     mode: Literal["mock", "live"] = "mock"
+    llm_provider: str = "mock"
+    llm_model: str = "deterministic-mock-v1"
+    token_usage: TokenUsageStats = Field(default_factory=TokenUsageStats)
     access_token: str | None = None

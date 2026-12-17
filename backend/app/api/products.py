@@ -35,6 +35,7 @@ from app.schemas.products import (
     ProductVerifyConfirmRequest,
 )
 from app.services.auth import AuthenticatedActor, get_optional_actor
+from app.services.llm import DisallowedModelError, ProviderError, build_llm_provider
 from app.services.runtime import AppRuntime, get_runtime
 
 router = APIRouter(prefix="/api/v1/products", tags=["products"])
@@ -125,7 +126,24 @@ def verify_confirmed_product(
             detail={"code": "FORBIDDEN", "message": "Not authorized for this analysis."},
         )
     sync_regulatory_alerts_to_db(db)
-    return verify_extracted_product(db, settings=settings, analysis_id=analysis_id, confirm=payload)
+    try:
+        return verify_extracted_product(
+            db, settings=settings, analysis_id=analysis_id, confirm=payload
+        )
+    except DisallowedModelError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "DISALLOWED_MODEL", "message": str(exc)},
+        ) from exc
+    except ProviderError as exc:
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "code": "PROVIDER_UNAVAILABLE",
+                "message": str(exc),
+                "retryable": exc.retryable,
+            },
+        )
 
 
 @router.delete("/{analysis_id}")
@@ -167,6 +185,8 @@ async def analyze_medicine_product(
     strength_or_form: Annotated[str | None, Form()] = None,
     country_market: Annotated[str | None, Form()] = None,
     barcode_or_qr: Annotated[str | None, Form()] = None,
+    llm_provider: Annotated[str | None, Form()] = None,
+    llm_model: Annotated[str | None, Form()] = None,
 ) -> ProductVerificationResponse | JSONResponse:
     """One-step endpoint combining image extraction + regulatory screening."""
     client_host = request.client.host if request.client else "unknown"
@@ -212,6 +232,15 @@ async def analyze_medicine_product(
     }
 
     try:
+        llm = (
+            build_llm_provider(
+                settings,
+                provider_override=llm_provider,
+                model_override=llm_model,
+            )
+            if (llm_provider is not None or llm_model is not None)
+            else build_llm_provider(settings)
+        )
         return verify_medicine_product(
             settings=settings,
             raw_bytes=raw_bytes,
@@ -219,6 +248,21 @@ async def analyze_medicine_product(
             secondary_bytes=sec_bytes,
             secondary_filename=sec_name,
             overrides=overrides,
+            llm=llm,
+        )
+    except DisallowedModelError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "DISALLOWED_MODEL", "message": str(exc)},
+        ) from exc
+    except ProviderError as exc:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "code": "PROVIDER_UNAVAILABLE",
+                "message": str(exc),
+                "retryable": exc.retryable,
+            },
         )
     except ImageValidationError as exc:
         raise HTTPException(

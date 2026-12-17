@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.common import EvidenceRelation, LanguageCode, Verdict
+from app.schemas.common import EvidenceRelation, LanguageCode, TokenUsageStats, Verdict
 
 
 class VerifyRequest(BaseModel):
@@ -13,6 +13,8 @@ class VerifyRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     language: LanguageCode = LanguageCode.AUTO
     save_history: bool = False
+    llm_provider: Literal["mock", "groq", "gemini"] | None = None
+    llm_model: str | None = None
 
 
 class EvidenceItemResponse(BaseModel):
@@ -86,6 +88,9 @@ class VerificationResponse(BaseModel):
     retrieval_rounds: int = 0
     corpus_version: str
     mode: Literal["mock", "live"]
+    llm_provider: str = "mock"
+    llm_model: str = "deterministic-mock-v1"
+    token_usage: TokenUsageStats = Field(default_factory=TokenUsageStats)
     safety_notice: str | None = None
     save_history: bool = False
     access_token: str | None = None

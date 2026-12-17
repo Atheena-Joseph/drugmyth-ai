@@ -55,6 +55,8 @@ class PostVerifyRequest(BaseModel):
     public_post_url: str | None = Field(default=None, max_length=512)
     check_provenance: bool = False
     save_history: bool = False
+    llm_provider: Literal["mock", "groq", "gemini"] | None = None
+    llm_model: str | None = None
 
 
 class PostProvenanceResult(BaseModel):

@@ -20,9 +20,25 @@ export interface HealthStatus {
   environment: string;
   mode: "mock" | "live";
   llm_provider: string;
+  llm_model?: string;
   save_history_default: boolean;
   max_retrieval_rounds: number;
   enable_provenance_graph: boolean;
+}
+
+export interface ModelOptionInfo {
+  provider: "mock" | "groq" | "gemini";
+  model_id: string;
+  label: string;
+  configured: boolean;
+  is_default: boolean;
+}
+
+export interface TokenUsageStats {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  llm_calls: number;
 }
 
 export interface EvidenceItem {
@@ -86,6 +102,9 @@ export interface VerificationResult {
   retrieval_rounds: number;
   corpus_version: string;
   mode: "mock" | "live";
+  llm_provider?: string;
+  llm_model?: string;
+  token_usage?: TokenUsageStats;
   safety_notice: string | null;
   save_history: boolean;
   access_token: string | null;
@@ -286,4 +305,8 @@ export interface ProductVerificationResponse {
   non_authenticity_notice: string;
   trace: TraceStep[];
   mode: "mock" | "live";
+  llm_provider?: string;
+  llm_model?: string;
+  token_usage?: TokenUsageStats;
+  access_token?: string | null;
 }

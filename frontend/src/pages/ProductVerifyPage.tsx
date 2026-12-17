@@ -12,6 +12,8 @@ import type {
 
 interface ProductVerifyPageProps {
   onSwitchToPostTab: () => void;
+  selectedProvider: "mock" | "groq" | "gemini";
+  selectedModel: string;
 }
 
 const PRODUCT_VERDICT_BADGE: Record<
@@ -52,6 +54,8 @@ const PRODUCT_VERDICT_BADGE: Record<
 
 export function ProductVerifyPage({
   onSwitchToPostTab,
+  selectedProvider,
+  selectedModel,
 }: ProductVerifyPageProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [secondaryFile, setSecondaryFile] = useState<File | null>(null);
@@ -195,6 +199,8 @@ export function ProductVerifyPage({
             strength_or_form: strengthOrForm.trim() || null,
             country_market: countryMarket.trim() || null,
             barcode_or_qr: barcode.trim() || null,
+            llm_provider: selectedProvider,
+            llm_model: selectedModel,
           },
           controller.signal,
         );
@@ -214,6 +220,8 @@ export function ProductVerifyPage({
           form.append("country_market", countryMarket.trim());
         }
         if (barcode.trim()) form.append("barcode_or_qr", barcode.trim());
+        form.append("llm_provider", selectedProvider);
+        form.append("llm_model", selectedModel);
         res = await analyzeProductImage(form, controller.signal);
       }
 
@@ -535,6 +543,14 @@ export function ProductVerifyPage({
             </div>
             <span className="text-xs text-slate-500">
               Screening ID: <code>{result.id}</code>
+              {result.llm_model && (
+                <>
+                  {" "}· Model:{" "}
+                  <code>
+                    {result.llm_provider}/{result.llm_model}
+                  </code>
+                </>
+              )}
             </span>
           </div>
 

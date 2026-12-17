@@ -15,7 +15,7 @@ from app.services.auth import (
     get_optional_actor,
     require_authenticated_actor,
 )
-from app.services.llm import ProviderError, build_llm_provider
+from app.services.llm import DisallowedModelError, ProviderError, build_llm_provider
 from app.services.persistence import (
     delete_authorized_run,
     get_authorized_run,
@@ -61,7 +61,15 @@ def verify_claim(
     runtime.sync_lexical(db)
 
     try:
-        llm = build_llm_provider(settings)
+        llm = (
+            build_llm_provider(
+                settings,
+                provider_override=payload.llm_provider,
+                model_override=payload.llm_model,
+            )
+            if (payload.llm_provider is not None or payload.llm_model is not None)
+            else build_llm_provider(settings)
+        )
         verifier = AgenticVerifier(
             settings=settings,
             llm=llm,
@@ -74,6 +82,11 @@ def verify_claim(
             save_history=payload.save_history,
             adaptive=True,
         )
+    except DisallowedModelError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "DISALLOWED_MODEL", "message": str(exc)},
+        ) from exc
     except ProviderError as exc:
         # Invariant I-4: service/provider failure surfaces as 503, never as a verdict
         return JSONResponse(

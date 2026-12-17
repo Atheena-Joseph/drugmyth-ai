@@ -29,7 +29,7 @@ Copy the template environment file at the repository root:
   Copy-Item .env.example .env
   ```
 
-By default, `LLM_PROVIDER=mock` runs the entire application offline in clearly labelled `mock` demo mode with zero API keys required. To use Groq or Gemini, set `LLM_PROVIDER=groq` (or `gemini`), `LLM_API_KEY`, and `LLM_MODEL` in `.env` (kept strictly server-side).
+By default, `LLM_PROVIDER=mock` runs the entire application offline in clearly labelled `mock` demo mode with zero API keys required. To enable **OpenAI GPT-OSS 120B** reasoning via GroqCloud, set `LLM_PROVIDER=groq`, `GROQ_API_KEY=<your-key>`, and `GROQ_MODEL=openai/gpt-oss-120b` in `.env` (kept strictly server-side; never committed). The UI header also provides a runtime **Model** selector backed by `GET /api/v1/models` and a server-side allowlist.
 
 ### 2. Backend Setup, Migrations, Seeding & Run (Terminal 1)
 
@@ -70,6 +70,10 @@ Open `http://localhost:5173` in your browser.
 
 ## CLI Operations (`cd backend`)
 
+- **Verify live GroqCloud GPT-OSS 120B connectivity (requires `GROQ_API_KEY` in `.env`):**
+  ```bash
+  .venv/bin/python -m scripts.check_groq
+  ```
 - **Seed manifest sources & ingest fixture corpus (idempotent):**
   ```bash
   .venv/bin/python -m scripts.seed_and_ingest

@@ -171,6 +171,17 @@ export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
           <p className="text-xs text-slate-500">
             Run ID: <code className="text-slate-700">{result.id}</code> ·
             Corpus: <code className="text-slate-700">{result.corpus_version}</code>
+            {result.llm_model && (
+              <>
+                {" "}· Model:{" "}
+                <code className="text-slate-700">
+                  {result.llm_provider}/{result.llm_model}
+                </code>
+              </>
+            )}
+            {result.token_usage && result.token_usage.total_tokens > 0 && (
+              <> · Tokens: {result.token_usage.total_tokens}</>
+            )}
           </p>
         </div>
 
