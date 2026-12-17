@@ -3,6 +3,16 @@ uvicorn[standard]==0.34.0
 pydantic==2.10.4
 pydantic-settings==2.7.1
 httpx==0.28.1
+sqlalchemy==2.0.36
+alembic==1.14.0
+chromadb==0.5.23
+rank-bm25==0.2.2
+pypdf==5.1.0
+pyyaml==6.0.2
+networkx==3.4.2
+scikit-learn==1.6.1
+PyJWT==2.10.1
+python-multipart==0.0.20
 pytest==8.3.4
 ruff==0.8.6
 mypy==1.14.1

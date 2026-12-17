@@ -8,8 +8,8 @@ A multilingual (English, Malayalam, Manglish), knowledge-graph-enhanced multi-ag
 
 ## Prerequisites
 
-- **Python 3.13+** (tested on Python 3.13.3)
-- **Node.js 20+** and **npm 10+** (tested on Node v26.5.0 / npm 11.17.0)
+- **Python 3.13+** (verified on Python 3.13.3)
+- **Node.js 20+** and **npm 10+** (verified on Node v26.5.0 / npm 11.17.0)
 - **Git**
 
 ---
@@ -29,9 +29,9 @@ Copy the template environment file at the repository root:
   Copy-Item .env.example .env
   ```
 
-By default, `LLM_PROVIDER=mock` runs the entire application offline in clearly labelled demo mode with zero API keys required.
+By default, `LLM_PROVIDER=mock` runs the entire application offline in clearly labelled `mock` demo mode with zero API keys required. To use Groq or Gemini, set `LLM_PROVIDER=groq` (or `gemini`), `LLM_API_KEY`, and `LLM_MODEL` in `.env` (kept strictly server-side).
 
-### 2. Backend Setup & Run (Terminal 1)
+### 2. Backend Setup, Migrations, Seeding & Run (Terminal 1)
 
 - **macOS / Linux:**
   ```bash
@@ -39,6 +39,8 @@ By default, `LLM_PROVIDER=mock` runs the entire application offline in clearly l
   python3 -m venv .venv
   source .venv/bin/activate
   pip install -r requirements.txt
+  alembic upgrade head
+  python -m scripts.seed_and_ingest
   uvicorn app.main:app --reload --port 8000
   ```
 - **Windows (PowerShell):**
@@ -47,6 +49,8 @@ By default, `LLM_PROVIDER=mock` runs the entire application offline in clearly l
   python -m venv .venv
   .venv\Scripts\Activate.ps1
   pip install -r requirements.txt
+  alembic upgrade head
+  python -m scripts.seed_and_ingest
   uvicorn app.main:app --reload --port 8000
   ```
 
@@ -61,6 +65,27 @@ npm run dev
 ```
 
 Open `http://localhost:5173` in your browser.
+
+---
+
+## CLI Operations (`cd backend`)
+
+- **Seed manifest sources & ingest fixture corpus (idempotent):**
+  ```bash
+  .venv/bin/python -m scripts.seed_and_ingest
+  ```
+- **Run controlled 5-system research evaluation on `pilot_claims.json`:**
+  ```bash
+  .venv/bin/python -m scripts.run_eval
+  ```
+- **Purge expired ephemeral verification runs:**
+  ```bash
+  .venv/bin/python -m scripts.purge_expired
+  ```
+
+Default local development login accounts (seeded automatically for local testing; override `ADMIN_PASSWORD` and `ADMIN_JWT_SECRET` in `.env` outside local dev):
+- Admin: `admin` / `admin-dev-password`
+- Standard user (opt-in history): `researcher` / `researcher-dev-password`
 
 ---
 
@@ -84,10 +109,13 @@ npm run build
 
 ---
 
-## Project Structure
+## Repository Structure
 
-- `backend/` — FastAPI application, typed schemas, safety/RAG/agent/graph modules, pytest suite
-- `frontend/` — React + Vite + TypeScript (strict) + Tailwind CSS web app
-- `docs/` — Architecture, API notes, `MASTER_PROMPT.md`, and `STATUS.md`
-- `.agent/` — Antigravity operating rules (`rules/drugmyth.md`)
-- `.github/workflows/` — CI checks for lint, typecheck, tests, and build
+- `backend/` — FastAPI API, SQLAlchemy/Alembic DB, ChromaDB + BM25 hybrid RAG, bounded agent orchestrator, safety/SSRF guards, NetworkX provenance graph, evaluation harness, pytest suite
+- `frontend/` — React + Vite + TypeScript (strict) + Tailwind CSS UI (Verify, Knowledge Library, Research Dashboard, Admin & Account, About & Methodology)
+- `datasets/` — Curated source manifest (`manifests/approved_sources.yaml`), synthetic fixtures (`fixtures/`), and split-controlled benchmark (`benchmark/pilot_claims.json`)
+- `evaluation/` — Evaluation documentation and experiment design
+- `research/` — `literature-review.md`, `methodology.md`, `ethics-and-limitations.md`
+- `docs/` — `architecture.md`, `api.md`, `KNOWN_LIMITATIONS.md`, `DEMO_SCRIPT.md`, `CONTRIBUTING.md`, `STATUS.md`, `MASTER_PROMPT.md`
+- `.agent/` — Antigravity operating rules (`rules/drugmyth.md`) and workflows (`workflows/`)
+- `.github/workflows/` — CI pipeline

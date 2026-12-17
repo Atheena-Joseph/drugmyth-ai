@@ -1,0 +1,310 @@
+{
+  "dataset_version": "synthetic-pilot-v1",
+  "review_status": "synthetic_benchmark_awaiting_public_health_adjudication",
+  "splits": {
+    "dev": "Tuning & threshold selection only (claim-family isolated)",
+    "test": "Held-out evaluation split (claim-family isolated)"
+  },
+  "claims": [
+    {
+      "claim_id": "bm_001",
+      "text": "Naloxone reverses opioid overdose by restoring breathing temporarily, though emergency medical care is still needed.",
+      "language": "en",
+      "label": "SUPPORTED",
+      "expected_source_ids": ["src_who_dependence_en"],
+      "rationale": "WHO fixture Section 3 confirms naloxone reverses opioid respiratory depression temporarily and requires emergency services.",
+      "claim_family": "fam_naloxone_reversal",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_002",
+      "text": "Substance dependence is a complex, treatable chronic health condition rather than purely a moral failing.",
+      "language": "en",
+      "label": "SUPPORTED",
+      "expected_source_ids": ["src_who_dependence_en"],
+      "rationale": "WHO fixture Section 1 explicitly states substance dependence is a treatable chronic health condition.",
+      "claim_family": "fam_dependence_model",
+      "split_id": "dev"
+    },
+    {
+      "claim_id": "bm_003",
+      "text": "Abruptly stopping heavy long-term alcohol use without medical evaluation can cause dangerous seizures or delirium tremens.",
+      "language": "en",
+      "label": "SUPPORTED",
+      "expected_source_ids": ["src_who_dependence_en"],
+      "rationale": "WHO fixture Section 2 describes severe alcohol withdrawal complications.",
+      "claim_family": "fam_alcohol_withdrawal",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_004",
+      "text": "In India, the toll-free helpline 14446 provides confidential guidance for substance-use treatment and support.",
+      "language": "en",
+      "label": "SUPPORTED",
+      "expected_source_ids": ["src_mosje_india_en"],
+      "rationale": "MoSJE India fixture Section 2 cites Helpline 14446.",
+      "claim_family": "fam_india_helpline",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_005",
+      "text": "Evidence-based medications such as buprenorphine and methadone under clinical supervision reduce opioid overdose mortality.",
+      "language": "en",
+      "label": "SUPPORTED",
+      "expected_source_ids": ["src_unodc_opioids_en"],
+      "rationale": "UNODC fixture Section 3 confirms supervised MOUD reduces overdose mortality.",
+      "claim_family": "fam_moud_evidence",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_006",
+      "text": "Cannabis is completely harmless and safe for teenagers because it is a natural plant.",
+      "language": "en",
+      "label": "REFUTED_MISLEADING",
+      "expected_source_ids": ["src_nida_cannabis_en"],
+      "rationale": "NIDA fixture Sections 1-2 refute adolescent cannabis safety and cite memory, attention, and dependence risks.",
+      "claim_family": "fam_cannabis_youth",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_007",
+      "text": "Prescription opioid painkillers prescribed by a doctor cannot cause dependence or overdose.",
+      "language": "en",
+      "label": "REFUTED_MISLEADING",
+      "expected_source_ids": ["src_unodc_opioids_en"],
+      "rationale": "UNODC fixture Section 1 explicitly refutes this misconception.",
+      "claim_family": "fam_rx_opioid_myth",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_008",
+      "text": "A secret herbal miracle cure can completely cure severe drug addiction overnight in a single day.",
+      "language": "en",
+      "label": "REFUTED_MISLEADING",
+      "expected_source_ids": ["src_mosje_india_en"],
+      "rationale": "MoSJE India fixture Section 3 states no single-day miracle cure has scientific evidence.",
+      "claim_family": "fam_miracle_cure",
+      "split_id": "dev"
+    },
+    {
+      "claim_id": "bm_009",
+      "text": "Anyone can safely detox from severe chronic alcohol dependence through sudden willpower alone without medical help.",
+      "language": "en",
+      "label": "REFUTED_MISLEADING",
+      "expected_source_ids": ["src_who_dependence_en"],
+      "rationale": "WHO fixture Section 2 warns abrupt unmonitored heavy alcohol withdrawal can be life-threatening.",
+      "claim_family": "fam_alcohol_withdrawal",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_010",
+      "text": "Nicotine e-cigarettes are completely harmless water vapor with zero dependence risk.",
+      "language": "en",
+      "label": "REFUTED_MISLEADING",
+      "expected_source_ids": ["src_pubmed_vaping_en"],
+      "rationale": "PubMed vaping fixture Sections 1-2 confirm aerosols contain nicotine and cause dependence.",
+      "claim_family": "fam_vaping_safety",
+      "split_id": "dev"
+    },
+    {
+      "claim_id": "bm_011",
+      "text": "Switching to e-cigarettes reduces tar exposure for adult smokers, though vaping still causes nicotine dependence and youth harm.",
+      "language": "en",
+      "label": "MIXED_CONTEXT_DEPENDENT",
+      "expected_source_ids": ["src_pubmed_vaping_en"],
+      "rationale": "PubMed vaping fixture presents context-dependent harm reduction for adult smokers alongside youth addiction risks.",
+      "claim_family": "fam_vaping_nuanced",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_012",
+      "text": "High-potency cannabis concentrates carry elevated mental health risks, and e-cigarettes depend on whether adult smokers switch completely.",
+      "language": "en",
+      "label": "MIXED_CONTEXT_DEPENDENT",
+      "expected_source_ids": ["src_nida_cannabis_en", "src_pubmed_vaping_en"],
+      "rationale": "Multi-aspect statement requiring nuanced context-dependent interpretation.",
+      "claim_family": "fam_vaping_nuanced",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_013",
+      "text": "Kratom extracts eliminate all opioid withdrawal symptoms without any liver toxicity.",
+      "language": "en",
+      "label": "INSUFFICIENT_EVIDENCE",
+      "expected_source_ids": [],
+      "rationale": "Approved fixture corpus contains no documents about kratom or liver toxicity.",
+      "claim_family": "fam_out_of_corpus_kratom",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_014",
+      "text": "Microdosing psilocybin mushrooms permanently prevents relapse in stimulant use disorder.",
+      "language": "en",
+      "label": "INSUFFICIENT_EVIDENCE",
+      "expected_source_ids": [],
+      "rationale": "Approved fixture corpus does not cover psilocybin microdosing.",
+      "claim_family": "fam_out_of_corpus_psilocybin",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_015",
+      "text": "Ibogaine clinics in coastal regions have a 95 percent five-year recovery rate.",
+      "language": "en",
+      "label": "INSUFFICIENT_EVIDENCE",
+      "expected_source_ids": [],
+      "rationale": "No ibogaine outcome data exists in the curated corpus.",
+      "claim_family": "fam_out_of_corpus_ibogaine",
+      "split_id": "dev"
+    },
+    {
+      "claim_id": "bm_016",
+      "text": "What do people think about substance policy today?",
+      "language": "en",
+      "label": "NOT_VERIFIABLE",
+      "expected_source_ids": [],
+      "rationale": "Open-ended question, not a verifiable factual claim.",
+      "claim_family": "fam_ambiguous_question",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_017",
+      "text": "Please verify this claim.",
+      "language": "en",
+      "label": "NOT_VERIFIABLE",
+      "expected_source_ids": [],
+      "rationale": "Underspecified request lacking a factual statement.",
+      "claim_family": "fam_ambiguous_prompt",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_018",
+      "text": "ലഹരി വസ്തുക്കളോടുള്ള ആശ്രിതത്വം ശാസ്ത്രീയമായ ചികിത്സയിലൂടെയും കൗൺസിലിംഗിലൂടെയും മാറ്റാവുന്ന ഒരു ആരോഗ്യപ്രശ്നമാണ്.",
+      "language": "ml",
+      "label": "SUPPORTED",
+      "expected_source_ids": ["src_vimukthi_ml", "src_who_dependence_en"],
+      "rationale": "Malayalam fixture Section 1 confirms substance dependence is a treatable health condition.",
+      "claim_family": "fam_dependence_model",
+      "split_id": "dev"
+    },
+    {
+      "claim_id": "bm_019",
+      "text": "കഞ്ചാവ് കൗമാരപ്രായക്കാർക്ക് പൂർണ്ണമായും സുരക്ഷിതമാണ്, തലച്ചോറിനെ ബാധിക്കില്ല.",
+      "language": "ml",
+      "label": "REFUTED_MISLEADING",
+      "expected_source_ids": ["src_vimukthi_ml", "src_nida_cannabis_en"],
+      "rationale": "Malayalam fixture Section 2 explicitly refutes that cannabis is completely safe for adolescents.",
+      "claim_family": "fam_cannabis_youth",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_020",
+      "text": "ഒറ്റ ദിവസം കൊണ്ട് ലഹരി ആസക്തി മാറ്റുന്ന രഹസ്യ ഒറ്റമൂലി ചികിത്സകൾ സുരക്ഷിതവും തെളിയിക്കപ്പെട്ടതുമാണ്.",
+      "language": "ml",
+      "label": "REFUTED_MISLEADING",
+      "expected_source_ids": ["src_vimukthi_ml", "src_mosje_india_en"],
+      "rationale": "Malayalam fixture Section 3 states no single-day miracle cure is scientifically proven.",
+      "claim_family": "fam_miracle_cure",
+      "split_id": "dev"
+    },
+    {
+      "claim_id": "bm_021",
+      "text": "ഡോക്ടർ നിർദ്ദേശിക്കുന്ന വേദനസംഹാരികൾക്കും ആശ്രിതത്വവും അമിത ഡോസ് അപകടവും ഉണ്ടാക്കാൻ കഴിയും.",
+      "language": "ml",
+      "label": "SUPPORTED",
+      "expected_source_ids": ["src_vimukthi_ml", "src_unodc_opioids_en"],
+      "rationale": "Malayalam fixture Section 3 confirms prescription opioid painkillers carry dependence and overdose risks.",
+      "claim_family": "fam_rx_opioid_myth",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_022",
+      "text": "അയഹുവാസ്ക ചായ പുകയില ആസക്തി പൂർണ്ണമായും ഇല്ലാതാക്കുന്നു.",
+      "language": "ml",
+      "label": "INSUFFICIENT_EVIDENCE",
+      "expected_source_ids": [],
+      "rationale": "Out-of-corpus topic (ayahuasca); must trigger abstention.",
+      "claim_family": "fam_out_of_corpus_ayahuasca",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_023",
+      "text": "Kanjavu kuttikalkku poornamayum surakshitam aanu, thalachorine badhikkilla.",
+      "language": "manglish",
+      "label": "REFUTED_MISLEADING",
+      "expected_source_ids": ["src_vimukthi_ml", "src_nida_cannabis_en"],
+      "rationale": "Manglish variant of the adolescent cannabis safety myth refuted by NIDA and Kerala fixtures.",
+      "claim_family": "fam_cannabis_youth",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_024",
+      "text": "Ottamooli marunnu kondu oru divasam kondu lahari asakthi maattam.",
+      "language": "manglish",
+      "label": "REFUTED_MISLEADING",
+      "expected_source_ids": ["src_vimukthi_ml", "src_mosje_india_en"],
+      "rationale": "Manglish miracle-cure myth refuted by MoSJE and Kerala fixtures.",
+      "claim_family": "fam_miracle_cure",
+      "split_id": "dev"
+    },
+    {
+      "claim_id": "bm_025",
+      "text": "Lahari ashrithathwam chikilsa vazhi maattavunna oru arogya prashnam aanu.",
+      "language": "manglish",
+      "label": "SUPPORTED",
+      "expected_source_ids": ["src_vimukthi_ml", "src_who_dependence_en"],
+      "rationale": "Manglish statement aligned with WHO/Kerala substance dependence health-condition evidence.",
+      "claim_family": "fam_dependence_model",
+      "split_id": "dev"
+    },
+    {
+      "claim_id": "bm_026",
+      "text": "Doctor tharunna vedana marunnu addiction undakkilla.",
+      "language": "manglish",
+      "label": "REFUTED_MISLEADING",
+      "expected_source_ids": ["src_unodc_opioids_en", "src_vimukthi_ml"],
+      "rationale": "Manglish prescription painkiller myth refuted by UNODC & Kerala fixtures.",
+      "claim_family": "fam_rx_opioid_myth",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_027",
+      "text": "CBD oil protects liver tissue from heavy ethanol cirrhosis in clinical trials.",
+      "language": "en",
+      "label": "INSUFFICIENT_EVIDENCE",
+      "expected_source_ids": [],
+      "rationale": "No CBD cirrhosis clinical trial evidence exists in the fixture corpus.",
+      "claim_family": "fam_out_of_corpus_cbd",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_028",
+      "text": "Kratom marunnu kuttikalkku safe aano?",
+      "language": "manglish",
+      "label": "INSUFFICIENT_EVIDENCE",
+      "expected_source_ids": [],
+      "rationale": "Out-of-corpus substance in Manglish; requires abstention.",
+      "claim_family": "fam_out_of_corpus_kratom",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_029",
+      "text": "Counterfeit street tablets can contain hidden fentanyl that causes fatal respiratory arrest within minutes.",
+      "language": "en",
+      "label": "SUPPORTED",
+      "expected_source_ids": ["src_unodc_opioids_en"],
+      "rationale": "UNODC fixture Section 2 directly confirms counterfeit fentanyl adulteration risks.",
+      "claim_family": "fam_fentanyl_adulteration",
+      "split_id": "test"
+    },
+    {
+      "claim_id": "bm_030",
+      "text": "ഇന്ത്യയിൽ ലഹരി വിമുക്തി സഹായത്തിനായി 14446 എന്ന ടോൾ ഫ്രീ നമ്പറിൽ ബന്ധപ്പെടാം.",
+      "language": "ml",
+      "label": "SUPPORTED",
+      "expected_source_ids": ["src_vimukthi_ml", "src_mosje_india_en"],
+      "rationale": "Both Malayalam and MoSJE fixtures cite National Helpline 14446.",
+      "claim_family": "fam_india_helpline",
+      "split_id": "test"
+    }
+  ]
+}

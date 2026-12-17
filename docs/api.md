@@ -1,0 +1,31 @@
+# DrugMyth AI — API Reference
+
+Interactive OpenAPI documentation is served at `GET /docs` when the backend is running.
+
+## Endpoints
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | API status, mode (`mock` / `live`), non-secret runtime bounds |
+| `POST` | `/api/v1/auth/login` | Public | Obtain Bearer JWT for `admin` or `researcher` account |
+| `POST` | `/api/v1/verify` | Optional | Verify a claim; returns `access_token` for ephemeral runs; `save_history=true` requires auth |
+| `GET` | `/api/v1/verifications/{id}` | Owner / `X-Access-Token` | Retrieve authorized verification run |
+| `GET` | `/api/v1/history` | Authenticated user | List opt-in saved history for current user |
+| `DELETE` | `/api/v1/verifications/{id}` | Owner / `X-Access-Token` | Cascade-delete verification run |
+| `GET` | `/api/v1/sources` | Public | Browse approved & enabled knowledge-library sources |
+| `GET` | `/api/v1/sources/{id}` | Public | Source provenance metadata |
+| `GET` | `/api/v1/evaluations` | Public | Read real recorded benchmark evaluation runs |
+| `GET` | `/api/v1/admin/sources` | Admin RBAC | List all sources (including pending/disabled/errors) |
+| `POST` | `/api/v1/admin/sources` | Admin RBAC | Register candidate source (SSRF-validated public URL) |
+| `POST` | `/api/v1/admin/sources/{id}/ingest` | Admin RBAC | Ingest uploaded file or manifest fixture |
+| `PATCH` | `/api/v1/admin/sources/{id}` | Admin RBAC | Approve/disable/edit metadata & sync index eligibility |
+| `GET` | `/api/v1/admin/audit-logs` | Admin RBAC | View admin audit trail |
+| `POST` | `/api/v1/admin/evaluations` | Admin RBAC | Launch controlled benchmark evaluation |
+| `GET` | `/api/v1/admin/evaluations/{id}` | Admin RBAC | Inspect a specific evaluation run |
+
+## Verdict & Error Semantics
+- Verdicts: `SUPPORTED`, `REFUTED_MISLEADING`, `MIXED_CONTEXT_DEPENDENT`, `INSUFFICIENT_EVIDENCE`, `NOT_VERIFIABLE`
+- `401` / `403`: Missing or insufficient authentication/authorization
+- `422`: Schema, URL safety, or parse validation failure
+- `429`: Rate limit exceeded (retryable)
+- `503`: Upstream LLM provider error (`PROVIDER_UNAVAILABLE`, retryable — never disguised as a misinformation verdict)

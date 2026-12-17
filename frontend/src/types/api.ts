@@ -7,6 +7,12 @@ export type Verdict =
 
 export type LanguageCode = "auto" | "en" | "ml" | "manglish";
 
+export type EvidenceRelation =
+  | "SUPPORTING"
+  | "REFUTING"
+  | "CONTEXT_ONLY"
+  | "INSUFFICIENT";
+
 export interface HealthStatus {
   status: "ok" | "degraded";
   app: string;
@@ -17,4 +23,137 @@ export interface HealthStatus {
   save_history_default: boolean;
   max_retrieval_rounds: number;
   enable_provenance_graph: boolean;
+}
+
+export interface EvidenceItem {
+  chunk_id: string;
+  document_id: string;
+  source_id: string;
+  title: string;
+  organization: string;
+  url: string;
+  language: string;
+  page_or_section: string;
+  date: string | null;
+  excerpt: string;
+  source_group_id: string;
+  relevance_score: number;
+  relation: EvidenceRelation;
+  translation_note: string | null;
+}
+
+export interface ClaimResult {
+  claim_id: string;
+  text: string;
+  verdict: Verdict;
+  explanation: string;
+  evidence_ids: string[];
+  limitations: string[];
+  confidence: number | null;
+  clarification_question: string | null;
+}
+
+export interface TraceStep {
+  step: string;
+  status: string;
+  reason_code: string;
+  duration_ms: number;
+}
+
+export interface GraphEdgeSummary {
+  source_node_id: string;
+  target_node_id: string;
+  edge_type: string;
+  extraction_method: string;
+  verification_status: "verified" | "tentative";
+  source_span: string;
+}
+
+export interface VerificationResult {
+  id: string;
+  status: "completed" | "queued" | "processing" | "failed";
+  language: string;
+  detected_language: string;
+  is_code_mixed: boolean;
+  language_alternatives: string[];
+  overall_verdict: Verdict;
+  claims: ClaimResult[];
+  evidence: EvidenceItem[];
+  trace: TraceStep[];
+  retrieval_rounds: number;
+  corpus_version: string;
+  mode: "mock" | "live";
+  safety_notice: string | null;
+  save_history: boolean;
+  access_token: string | null;
+  graph_edges: GraphEdgeSummary[];
+  disclaimer: string;
+}
+
+export interface SourceSummary {
+  id: string;
+  canonical_url: string;
+  title: string;
+  organization: string;
+  language: string;
+  jurisdiction: string;
+  topic: string;
+  source_group_id: string;
+  issued_at: string | null;
+  reviewed_at: string | null;
+  license: string;
+  approval_status: string;
+  enabled: boolean;
+  current_version: number | null;
+  chunk_count: number;
+  ingest_status: string;
+  last_error: string | null;
+}
+
+export interface EvaluationRun {
+  id: string;
+  system_name: string;
+  dataset_version: string;
+  split_id: string;
+  corpus_hash: string;
+  seed: number;
+  model_id: string;
+  metrics: {
+    sample_size: number;
+    accuracy: number;
+    macro_f1: number;
+    retrieval_recall_at_k: number;
+    mrr: number;
+    citation_validity: number;
+    appropriate_abstention_rate: number;
+    false_abstention_rate: number;
+    unsupported_answer_rate: number;
+    avg_retrieval_rounds: number;
+    latency_p50_ms: number;
+    latency_p95_ms: number;
+    per_language?: Record<string, { count: number; accuracy: number; macro_f1: number }>;
+    failure_categories?: Record<string, number>;
+  };
+  parameters: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actor_id: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface HistoryItem {
+  id: string;
+  language: string;
+  overall_verdict: Verdict;
+  corpus_version: string;
+  mode: "mock" | "live";
+  created_at: string;
+  preview: string;
 }

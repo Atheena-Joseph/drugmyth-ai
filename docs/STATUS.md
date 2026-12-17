@@ -1,35 +1,27 @@
 # DrugMyth AI — Project Status
 
-**Current Phase:** Phase 0 — Foundation (Complete — Waiting at GATE for Phase 1 approval)
-**Active Branch:** `feature/phase-0-foundation`
+**Current Phase:** Phases 0–6 Complete (Ready for Review on `feature/drugmyth-full-build`)
+**Active Branch:** `feature/drugmyth-full-build`
 **Last Updated:** 2026-12-17
 
 ## Completed Items
-- [x] Inspected local environment (`Python 3.13.3`, `Node v26.5.0`, `npm 11.17.0`, `git 2.52.0`; Docker and `uv` not installed).
-- [x] Added governance & config files: `.agent/rules/drugmyth.md`, `docs/MASTER_PROMPT.md`, `docs/architecture.md`, `.gitignore`, `.env.example`, `README.md`, `.github/workflows/ci.yml`.
-- [x] Scaffolded FastAPI backend (`backend/app/`) with typed Pydantic settings, proposed `LLMProvider` / `HybridRetriever` interfaces, canonical `Verdict` / `LanguageCode` / `EvidenceRelation` enums, and `GET /api/health`.
-- [x] Scaffolded React + Vite + TypeScript (strict) + Tailwind CSS frontend (`frontend/`) with persistent medical disclaimer, Noto Sans + Noto Sans Malayalam typography, and live `/api/health` connection + error handling.
-- [x] Verified backend (`ruff`, `mypy`, `pytest`: 2 passed) and frontend (`tsc --noEmit`, `eslint`, `vitest`: 2 passed, `tsc -b && vite build`).
-- [x] Verified live running app (`http://localhost:5173` + `http://localhost:8000/api/health`) via browser agent.
-
-## Decisions Made (with Reasons)
-1. **Use `python3 -m venv` + `pip`** instead of `uv`: `uv` is not installed locally; standard `venv` works out of the box on Python 3.13.3.
-2. **Use an explicit typed Python state machine (Phase 2 default):** avoids Python 3.13 wheel/API churn while keeping orchestration deterministic, bounded, and easily unit-tested.
-3. **Keep `main` untouched:** all Phase 0 work committed on `feature/phase-0-foundation`.
-4. **Use `Annotated[Settings, Depends(get_settings)]`** in FastAPI dependencies to satisfy `ruff` `B008` cleanly.
-
-## Open Issues / Risks
-- Python `3.13.3` wheel compatibility for `chromadb`, `sentence-transformers`, `onnxruntime`, and `pymupdf` must be validated at the start of Phase 1 before pinning ML dependencies.
-- `npm install` flagged `esbuild@0.21.5` postinstall script policy under npm 11, though `vite build` and `vitest` both executed cleanly.
+- [x] **Phase 0 (Foundation):** Repo governance, `.gitignore`, `.env.example`, `README.md`, FastAPI `/api/health`, React/Tailwind shell, CI workflow.
+- [x] **Phase 1 (Runnable RAG MVP):** SQLAlchemy/Alembic schema, approved source manifest (`approved_sources.yaml`), 6 synthetic fixtures (EN + ML), idempotent SHA-256 ingestion CLI (`scripts.seed_and_ingest`), ChromaDB + BM25 + RRF hybrid retriever, `LLMProvider` (`mock`, `groq`, `gemini`).
+- [x] **Phase 2 (Agentic Verification):** Bounded adaptive state machine (`AgenticVerifier`), atomic claim decomposition, evidence assessment, contradiction check, deterministic citation validator, HTTP 503 provider-failure handling, public trace UI.
+- [x] **Phase 3 (Multilingual & Provenance Graph):** English/Malayalam/Manglish language detection with uncertainty & code-mix flag, ambiguity-preserving Manglish normalizer & cross-lingual query expander, NetworkX provenance graph with `extraction_method`/`verification_status`/`source_span`, source-group deduplication, and `ENABLE_PROVENANCE_GRAPH` ablation toggle.
+- [x] **Phase 4 (Security & Admin):** PBKDF2 + JWT auth & least-privilege RBAC, ephemeral non-consented run storage with deletion & purge CLI (`scripts.purge_expired`), prompt-injection delimiters & SSRF URL guard, urgent-medical & harmful-howto safe routing, rate limiting, Admin Knowledge Governance UI & audit logs.
+- [x] **Phase 5 (Research Evaluation):** Literature review, methodology, ethics docs (`research/`), split-controlled benchmark (`datasets/benchmark/pilot_claims.json`), 5-system evaluation harness (`scripts.run_eval`), real-data Research Dashboard (`/dashboard`).
+- [x] **Phase 6 (Demo & Hardening):** Verified live E2E browser flows across all 5 tabs, updated `docs/KNOWN_LIMITATIONS.md`, `docs/DEMO_SCRIPT.md`, `docs/api.md`, `.agent/workflows/`.
 
 ## Verified Commands
-- **Backend lint, typecheck, tests (`cd backend`):**
-  - `.venv/bin/ruff check app tests`
-  - `.venv/bin/mypy app tests`
-  - `.venv/bin/pytest -v`
-- **Backend dev server (`cd backend`):**
-  - `.venv/bin/uvicorn app.main:app --port 8000`
-- **Frontend checks & build (`cd frontend`):**
+- **Backend (`cd backend`):**
+  - `.venv/bin/alembic upgrade head`
+  - `.venv/bin/python -m scripts.seed_and_ingest`
+  - `.venv/bin/python -m scripts.run_eval`
+  - `.venv/bin/python -m scripts.purge_expired`
+  - `.venv/bin/ruff check app tests && .venv/bin/mypy app tests && .venv/bin/pytest -v -m "not live"`
+- **Frontend (`cd frontend`):**
   - `npm run typecheck && npm run lint && npm test && npm run build`
-- **Frontend dev server (`cd frontend`):**
-  - `npm run dev`
+
+## Open Issues / Incomplete Extensions
+- See `docs/KNOWN_LIMITATIONS.md` (clinician-adjudicated 150–300 benchmark expansion, optional `sentence-transformers` download, OCR/URL extensions, and Docker Compose).
