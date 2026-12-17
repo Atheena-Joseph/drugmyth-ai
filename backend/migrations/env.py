@@ -7,7 +7,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.config import get_settings
 from app.models import entities  # noqa: F401
-from app.models.database import Base
+from app.models.database import Base, _ensure_sqlite_dir
 
 config = context.config
 if config.config_file_name is not None:
@@ -35,8 +35,10 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Run migrations in online mode."""
+    url = get_url()
+    _ensure_sqlite_dir(url)
     configuration = config.get_section(config.config_ini_section) or {}
-    configuration["sqlalchemy.url"] = get_url()
+    configuration["sqlalchemy.url"] = url
     connectable = engine_from_config(
         configuration,
         prefix="sqlalchemy.",
