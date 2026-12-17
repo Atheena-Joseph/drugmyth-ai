@@ -292,6 +292,12 @@ class AgenticVerifier:
                     timeout_seconds=self._settings.request_timeout_seconds,
                 )
                 new_queries = [q for q in plan.queries if q.strip() and q not in seen_queries]
+                if not new_queries and round_num == 1:
+                    new_queries = [
+                        q
+                        for q in claim_norm.cross_lingual_queries
+                        if q.strip() and q not in seen_queries
+                    ]
                 if not new_queries:
                     trace.append(
                         TraceStepResponse(
