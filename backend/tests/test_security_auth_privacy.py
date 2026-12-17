@@ -102,7 +102,10 @@ def test_rbac_admin_and_privacy_history_deletion(client: TestClient) -> None:
         headers={"X-Access-Token": token},
     )
     assert del_resp.status_code == 200
-    assert client.get(f"/api/v1/verifications/{run_id}", headers={"X-Access-Token": token}).status_code == 404
+    assert (
+        client.get(f"/api/v1/verifications/{run_id}", headers={"X-Access-Token": token}).status_code
+        == 404
+    )
 
     # Opt-in history works for authenticated user
     saved = client.post(

@@ -9,9 +9,15 @@ Interactive OpenAPI documentation is served at `GET /docs` when the backend is r
 | `GET` | `/api/health` | Public | API status, mode (`mock` / `live`), non-secret runtime bounds |
 | `POST` | `/api/v1/auth/login` | Public | Obtain Bearer JWT for `admin` or `researcher` account |
 | `POST` | `/api/v1/verify` | Optional | Verify a claim; returns `access_token` for ephemeral runs; `save_history=true` requires auth |
-| `GET` | `/api/v1/verifications/{id}` | Owner / `X-Access-Token` | Retrieve authorized verification run |
+| `GET` | `/api/v1/verifications/{id}` | Owner / `X-Access-Token` | Retrieve authorized verification run (`GET /api/v1/requests/{id}` alias also supported) |
 | `GET` | `/api/v1/history` | Authenticated user | List opt-in saved history for current user |
 | `DELETE` | `/api/v1/verifications/{id}` | Owner / `X-Access-Token` | Cascade-delete verification run |
+| `POST` | `/api/v1/products/extract` | Public | Upload primary (+ optional secondary) medicine image; returns temporary `analysis_id`, `access_token`, OCR/barcode fields & discrepancies |
+| `POST` | `/api/v1/products/{id}/verify` | `X-Access-Token` | Screen confirmed/corrected packaging fields against CDSCO, WHO, and openFDA |
+| `DELETE` | `/api/v1/products/{id}` | `X-Access-Token` | Purge temporary product analysis |
+| `POST` | `/api/v1/posts/extract` | Public | Upload social-media screenshot (+ optional crop); returns temporary `analysis_id`, `access_token`, PII-redacted text & regions |
+| `POST` | `/api/v1/posts/{id}/verify` | `X-Access-Token` | Verify confirmed post claims via RAG & optionally compare accessible public URL provenance |
+| `DELETE` | `/api/v1/posts/{id}` | `X-Access-Token` | Purge temporary screenshot analysis |
 | `GET` | `/api/v1/sources` | Public | Browse approved & enabled knowledge-library sources |
 | `GET` | `/api/v1/sources/{id}` | Public | Source provenance metadata |
 | `GET` | `/api/v1/evaluations` | Public | Read real recorded benchmark evaluation runs |

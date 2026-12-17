@@ -46,3 +46,15 @@ def test_evaluation_endpoint_empty_then_populated_with_real_runs(client: TestCli
     listed = client.get("/api/v1/evaluations")
     assert listed.status_code == 200
     assert len(listed.json()) == 5
+
+
+def test_multimodal_product_and_screenshot_eval(isolated_env: object) -> None:
+    from app.services.runtime import resolve_repo_root
+    from scripts.run_multimodal_eval import run_multimodal_benchmark
+
+    path = resolve_repo_root() / "datasets" / "benchmark" / "product_and_post_eval.json"
+    report = run_multimodal_benchmark(path)
+    assert report["product_batch_exact_match"] == 1.0
+    assert report["product_verdict_accuracy"] == 1.0
+    assert report["screenshot_pii_redaction_accuracy"] == 1.0
+    assert report["screenshot_claim_verdict_accuracy"] == 1.0

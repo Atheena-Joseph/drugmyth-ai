@@ -4,6 +4,9 @@ import type {
   HealthStatus,
   HistoryItem,
   LanguageCode,
+  PostExtractResponse,
+  PostVerifyResponse,
+  ProductExtractResponse,
   ProductVerificationResponse,
   SourceSummary,
   VerificationResult,
@@ -97,6 +100,102 @@ export async function analyzeProductImage(
   });
   if (!resp.ok) throw await parseError(resp);
   return (await resp.json()) as ProductVerificationResponse;
+}
+
+export async function extractProductImages(
+  formData: FormData,
+  signal?: AbortSignal,
+): Promise<ProductExtractResponse> {
+  const resp = await fetch(`${API_BASE_URL}/api/v1/products/extract`, {
+    method: "POST",
+    body: formData,
+    signal,
+  });
+  if (!resp.ok) throw await parseError(resp);
+  return (await resp.json()) as ProductExtractResponse;
+}
+
+export async function verifyConfirmedProduct(
+  analysisId: string,
+  accessToken: string,
+  payload: Record<string, string | null>,
+  signal?: AbortSignal,
+): Promise<ProductVerificationResponse> {
+  const resp = await fetch(`${API_BASE_URL}/api/v1/products/${analysisId}/verify`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "X-Access-Token": accessToken,
+    },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  if (!resp.ok) throw await parseError(resp);
+  return (await resp.json()) as ProductVerificationResponse;
+}
+
+export async function deleteProductAnalysis(
+  analysisId: string,
+  accessToken: string,
+): Promise<void> {
+  await fetch(`${API_BASE_URL}/api/v1/products/${analysisId}`, {
+    method: "DELETE",
+    headers: { "X-Access-Token": accessToken },
+  });
+}
+
+export async function extractPostScreenshot(
+  formData: FormData,
+  signal?: AbortSignal,
+): Promise<PostExtractResponse> {
+  const resp = await fetch(`${API_BASE_URL}/api/v1/posts/extract`, {
+    method: "POST",
+    body: formData,
+    signal,
+  });
+  if (!resp.ok) throw await parseError(resp);
+  return (await resp.json()) as PostExtractResponse;
+}
+
+export async function verifyPostScreenshot(
+  analysisId: string,
+  accessToken: string,
+  payload: {
+    confirmed_text: string;
+    user_context?: string;
+    language: LanguageCode;
+    public_post_url?: string;
+    check_provenance: boolean;
+    save_history: boolean;
+  },
+  authToken?: string | null,
+  signal?: AbortSignal,
+): Promise<PostVerifyResponse> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    "X-Access-Token": accessToken,
+  };
+  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  const resp = await fetch(`${API_BASE_URL}/api/v1/posts/${analysisId}/verify`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+    signal,
+  });
+  if (!resp.ok) throw await parseError(resp);
+  return (await resp.json()) as PostVerifyResponse;
+}
+
+export async function deletePostAnalysis(
+  analysisId: string,
+  accessToken: string,
+): Promise<void> {
+  await fetch(`${API_BASE_URL}/api/v1/posts/${analysisId}`, {
+    method: "DELETE",
+    headers: { "X-Access-Token": accessToken },
+  });
 }
 
 export async function deleteVerificationRun(

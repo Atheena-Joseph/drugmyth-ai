@@ -20,7 +20,9 @@ from app.services.eval_metrics import compute_benchmark_metrics
 from app.services.llm import BaseLLMProvider
 
 
-def load_benchmark_claims(benchmark_path: Path, *, split_id: str = "test") -> tuple[str, list[dict[str, Any]]]:
+def load_benchmark_claims(
+    benchmark_path: Path, *, split_id: str = "test"
+) -> tuple[str, list[dict[str, Any]]]:
     """Load split-isolated benchmark claims."""
     raw = json.loads(benchmark_path.read_text(encoding="utf-8"))
     version = str(raw.get("dataset_version", "unknown"))

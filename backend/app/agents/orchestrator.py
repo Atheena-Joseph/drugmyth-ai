@@ -131,9 +131,9 @@ class AgenticVerifier:
             TraceStepResponse(
                 step="input_and_safety",
                 status="completed",
-                reason_code=safety.route if safety.route != "allow" else (
-                    "injection_sanitized" if safety.injection_detected else "ok"
-                ),
+                reason_code=safety.route
+                if safety.route != "allow"
+                else ("injection_sanitized" if safety.injection_detected else "ok"),
                 duration_ms=int((time.monotonic() - t0) * 1000),
             )
         )
@@ -167,6 +167,46 @@ class AgenticVerifier:
                 save_history=save_history,
             )
 
+        if corpus_ver == "empty-corpus" and safety.route == "allow":
+            trace.append(
+                TraceStepResponse(
+                    step="corpus_check",
+                    status="blocked",
+                    reason_code="empty_knowledge_base",
+                )
+            )
+            return VerificationResponse(
+                id=run_id,
+                status="completed",
+                language=lang_res.chosen_language,
+                detected_language=lang_res.detected_language,
+                is_code_mixed=lang_res.is_code_mixed,
+                language_alternatives=lang_res.alternatives,
+                overall_verdict=Verdict.INSUFFICIENT_EVIDENCE,
+                claims=[
+                    ClaimResultResponse(
+                        claim_id="c1",
+                        text=text if save_history else "[ephemeral-redacted]",
+                        verdict=Verdict.INSUFFICIENT_EVIDENCE,
+                        explanation=(
+                            "Knowledge base is unavailable or empty; verification cannot be performed."
+                        ),
+                        evidence_ids=[],
+                        limitations=["Zero approved, enabled documents are currently indexed."],
+                        confidence=None,
+                    )
+                ],
+                evidence=[],
+                trace=trace,
+                retrieval_rounds=0,
+                corpus_version=corpus_ver,
+                mode=mode,
+                safety_notice=(
+                    "Knowledge base is unavailable or empty; verification cannot be performed."
+                ),
+                save_history=save_history,
+            )
+
         # 2. Claim Extraction Agent
         t1 = time.monotonic()
         extracted = self._llm.generate_structured(
@@ -197,9 +237,7 @@ class AgenticVerifier:
         claim_results: list[ClaimResultResponse] = []
         total_rounds = 0
 
-        source_meta_rows = {
-            s.id: s for s in db.scalars(select(Source)).all()
-        }
+        source_meta_rows = {s.id: s for s in db.scalars(select(Source)).all()}
 
         for claim in extracted.claims:
             if not claim.verifiable:
@@ -285,7 +323,11 @@ class AgenticVerifier:
                             new_chunks_added += 1
 
                 # Optional bounded 1-2 hop Provenance Graph expansion
-                if use_graph and round_num == 1 and len(claim_chunks) < self._settings.max_retrieved_chunks:
+                if (
+                    use_graph
+                    and round_num == 1
+                    and len(claim_chunks) < self._settings.max_retrieved_chunks
+                ):
                     extra_cids = self._graph.find_related_chunk_ids(
                         db,
                         seed_concepts=extract_concepts(claim.text),
@@ -487,11 +529,13 @@ class AgenticVerifier:
                     if cid in relations_for_claim
                 ]
                 supp_cids = [
-                    cid for cid in validated.evidence_ids
+                    cid
+                    for cid in validated.evidence_ids
                     if relations_for_claim.get(cid) == EvidenceRelation.SUPPORTING
                 ]
                 ref_cids = [
-                    cid for cid in validated.evidence_ids
+                    cid
+                    for cid in validated.evidence_ids
                     if relations_for_claim.get(cid) == EvidenceRelation.REFUTING
                 ]
                 conflict_pairs = [

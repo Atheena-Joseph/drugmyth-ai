@@ -49,8 +49,7 @@ def compute_benchmark_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
     )
     non_insuff = [r for r in records if r["gold_label"] != "INSUFFICIENT_EVIDENCE"]
     false_abstention = (
-        sum(1 for r in non_insuff if r["pred_label"] == "INSUFFICIENT_EVIDENCE")
-        / len(non_insuff)
+        sum(1 for r in non_insuff if r["pred_label"] == "INSUFFICIENT_EVIDENCE") / len(non_insuff)
         if non_insuff
         else 0.0
     )
@@ -72,7 +71,9 @@ def compute_benchmark_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
         by_lang[lang] = {
             "count": len(sub),
             "accuracy": round(
-                float(accuracy_score([x["gold_label"] for x in sub], [x["pred_label"] for x in sub])),
+                float(
+                    accuracy_score([x["gold_label"] for x in sub], [x["pred_label"] for x in sub])
+                ),
                 4,
             ),
             "macro_f1": round(

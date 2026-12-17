@@ -20,10 +20,28 @@ DEFAULT_WEIGHTS = {
 
 _SUBSTANCE_CONCEPTS: dict[str, list[str]] = {
     "cannabis": ["cannabis", "thc", "marijuana", "കഞ്ചാവ്", "kanjavu", "kanjav"],
-    "opioid": ["opioid", "fentanyl", "painkiller", "naloxone", "methadone", "buprenorphine", "ഒപിയോയിഡ്", "വേദനസംഹാരി"],
+    "opioid": [
+        "opioid",
+        "fentanyl",
+        "painkiller",
+        "naloxone",
+        "methadone",
+        "buprenorphine",
+        "ഒപിയോയിഡ്",
+        "വേദനസംഹാരി",
+    ],
     "alcohol": ["alcohol", "withdrawal", "delirium", "മദ്യം", "madyam"],
     "nicotine_vaping": ["nicotine", "vaping", "e-cigarette", "cigarette", "പുകവലി"],
-    "dependence_treatment": ["dependence", "addiction", "treatment", "counseling", "14446", "ആശ്രിതത്വം", "ചികിത്സ", "ലഹരി"],
+    "dependence_treatment": [
+        "dependence",
+        "addiction",
+        "treatment",
+        "counseling",
+        "14446",
+        "ആശ്രിതത്വം",
+        "ചികിത്സ",
+        "ലഹരി",
+    ],
 }
 
 
@@ -223,7 +241,9 @@ class ProvenanceGraphService:
                     target_node_id=f"claim:{claim_id}",
                     edge_type=edge_type,
                     extraction_method="evidence_assessor_v1",
-                    verification_status="verified" if rel != EvidenceRelation.INSUFFICIENT else "tentative",
+                    verification_status="verified"
+                    if rel != EvidenceRelation.INSUFFICIENT
+                    else "tentative",
                     source_span=f"{chunk.document_id} {chunk.page_or_section}",
                 )
             )

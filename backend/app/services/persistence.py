@@ -10,7 +10,14 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models.entities import AgentEvent, ClaimRecord, EvidenceRelationRecord, VerificationRun
+from app.models.entities import (
+    AgentEvent,
+    ClaimRecord,
+    EvidenceRelationRecord,
+    PostAnalysisRecord,
+    ProductAnalysisRecord,
+    VerificationRun,
+)
 from app.schemas.common import EvidenceRelation, Verdict
 from app.schemas.verification import HistoryItemSummary, VerificationResponse
 
@@ -56,7 +63,9 @@ def persist_verification_run(
         retrieval_rounds=result.retrieval_rounds,
         save_history=save_history,
         consented_text=raw_text if save_history else None,
-        result_json=stored_payload.model_dump_json() if save_history else result.model_copy(update={"access_token": None}).model_dump_json(),
+        result_json=stored_payload.model_dump_json()
+        if save_history
+        else result.model_copy(update={"access_token": None}).model_dump_json(),
         expires_at=expires_at,
     )
     db.add(run_row)
@@ -133,7 +142,11 @@ def get_authorized_run(
     if run_row is None:
         return None
     if run_row.expires_at is not None:
-        exp = run_row.expires_at.replace(tzinfo=UTC) if run_row.expires_at.tzinfo is None else run_row.expires_at
+        exp = (
+            run_row.expires_at.replace(tzinfo=UTC)
+            if run_row.expires_at.tzinfo is None
+            else run_row.expires_at
+        )
         if exp < datetime.now(UTC):
             return None
     if not authorize_run_access(
@@ -193,12 +206,15 @@ def delete_authorized_run(
 
 
 def purge_expired_runs(db: Session) -> int:
-    """Purge expired ephemeral verification runs."""
+    """Purge expired ephemeral verification, product, and post analysis runs."""
     now = datetime.now(UTC)
-    stmt = delete(VerificationRun).where(
-        VerificationRun.expires_at.is_not(None),
-        VerificationRun.expires_at < now,
-    )
-    res = db.execute(stmt)
+    total = 0
+    for model in (VerificationRun, ProductAnalysisRecord, PostAnalysisRecord):
+        stmt = delete(model).where(
+            model.expires_at.is_not(None),
+            model.expires_at < now,
+        )
+        res = db.execute(stmt)
+        total += int(res.rowcount or 0)
     db.commit()
-    return int(res.rowcount or 0)
+    return total

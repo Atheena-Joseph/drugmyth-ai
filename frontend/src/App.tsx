@@ -4,6 +4,7 @@ import { AboutPage } from "./pages/AboutPage";
 import { AdminPage } from "./pages/AdminPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LibraryPage } from "./pages/LibraryPage";
+import { PostVerifyPage } from "./pages/PostVerifyPage";
 import { ProductVerifyPage } from "./pages/ProductVerifyPage";
 import { VerifyPage } from "./pages/VerifyPage";
 import type { HealthStatus } from "./types/api";
@@ -11,6 +12,7 @@ import type { HealthStatus } from "./types/api";
 type PageTab =
   | "verify"
   | "product"
+  | "post"
   | "library"
   | "dashboard"
   | "admin"
@@ -19,6 +21,7 @@ type PageTab =
 const TABS: { id: PageTab; label: string }[] = [
   { id: "verify", label: "Verify Claim" },
   { id: "product", label: "Check Medicine / Product" },
+  { id: "post", label: "Verify Social Media Post" },
   { id: "library", label: "Knowledge Library" },
   { id: "dashboard", label: "Research Dashboard" },
   { id: "admin", label: "Admin & Account" },
@@ -66,8 +69,8 @@ export function App() {
                 DrugMyth AI
               </h1>
               <p className="text-sm text-slate-600">
-                Evidence-based drug misinformation & regulatory product
-                screening (English, മലയാളം, Manglish)
+                Evidence-based drug misinformation, product & social post
+                verification (English, മലയാളം, Manglish)
               </p>
             </div>
 
@@ -118,7 +121,10 @@ export function App() {
           <VerifyPage authToken={authToken} />
         </div>
         <div className={activeTab === "product" ? "" : "hidden"}>
-          <ProductVerifyPage />
+          <ProductVerifyPage onSwitchToPostTab={() => setActiveTab("post")} />
+        </div>
+        <div className={activeTab === "post" ? "" : "hidden"}>
+          <PostVerifyPage authToken={authToken} />
         </div>
         {activeTab === "library" && <LibraryPage />}
         {activeTab === "dashboard" && (

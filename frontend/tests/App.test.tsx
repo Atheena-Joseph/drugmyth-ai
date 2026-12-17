@@ -112,7 +112,7 @@ describe("DrugMyth AI Frontend", () => {
     await waitFor(() => {
       expect(screen.getByText(/API: OK/i)).toBeInTheDocument();
     });
-    const input = screen.getByLabelText(/Claim or post text/i) as HTMLTextAreaElement;
+    const input = screen.getByLabelText(/Enter a drug-related statement to verify/i) as HTMLTextAreaElement;
     fireEvent.change(input, {
       target: { value: "Cannabis is harmless for teens." },
     });
@@ -122,7 +122,7 @@ describe("DrugMyth AI Frontend", () => {
     await waitFor(() => {
       expect(screen.getByText(/NIDA Fixture/i)).toBeInTheDocument();
       expect(
-        screen.getByText(/Contradictory \/ Refuting Evidence \(1\)/i),
+        screen.getByText(/Evidence opposing or qualifying the claim \(1\)/i),
       ).toBeInTheDocument();
     });
 
@@ -131,6 +131,126 @@ describe("DrugMyth AI Frontend", () => {
     expect(input.value).toBe("");
     expect(screen.queryByText(/NIDA Fixture/i)).not.toBeInTheDocument();
     expect(document.activeElement).toBe(input);
+  });
+
+  it("ignores stale pending verification response if Clear is clicked mid-request", async () => {
+    let resolveVerify!: (v: Response) => void;
+    const pendingPromise = new Promise<Response>((resolve) => {
+      resolveVerify = resolve;
+    });
+
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(HEALTH_PAYLOAD), { status: 200 }),
+    );
+    fetchMock.mockReturnValueOnce(pendingPromise);
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText(/API: OK/i)).toBeInTheDocument();
+    });
+
+    const input = screen.getByLabelText(/Enter a drug-related statement to verify/i);
+    fireEvent.change(input, { target: { value: "Cannabis is harmless." } });
+    const buttons = screen.getAllByRole("button", { name: /Verify Claim/i });
+    fireEvent.click(buttons[buttons.length - 1]);
+
+    // Click Clear while request is still pending
+    fireEvent.click(screen.getByRole("button", { name: /^Clear$/i }));
+
+    // Late response arrives after Clear -> must be ignored
+    resolveVerify(new Response(JSON.stringify(CLAIM_RESULT_PAYLOAD), { status: 200 }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/NIDA Fixture/i)).not.toBeInTheDocument();
+  });
+
+  it("Verify Social Media Post extracts redacted text, verifies claims, and Clear Screenshot stays isolated", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(HEALTH_PAYLOAD), { status: 200 }),
+    );
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          analysis_id: "post_1",
+          access_token: "ptok_1",
+          redacted_text: "[REDACTED_HANDLE]\nCannabis is harmless for teens.",
+          regions: [
+            {
+              region_id: "r1",
+              region_type: "caption",
+              text: "Cannabis is harmless for teens.",
+              ocr_confidence: 0.9,
+              bbox: [10, 10, 100, 30],
+            },
+          ],
+          detected_language: "en",
+          is_code_mixed: false,
+          extraction_quality: "good",
+          pii_redacted_count: 1,
+          contains_chart_or_infographic: false,
+          image_width: 800,
+          image_height: 400,
+          sharpness_score: 150,
+          trace: [],
+        }),
+        { status: 200 },
+      ),
+    );
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          id: "post_1",
+          content_verification: CLAIM_RESULT_PAYLOAD,
+          claim_region_map: { c1: "r1" },
+          post_provenance: {
+            status: "NOT_VERIFIED",
+            explanation: "An original accessible source URL was not provided.",
+            source_url: null,
+            retrieved_at: null,
+            observed_differences: [],
+          },
+          extraction_quality: "good",
+          redacted_preview_text: "Cannabis is harmless for teens.",
+          disclaimer: "Independent check.",
+        }),
+        { status: 200 },
+      ),
+    );
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText(/API: OK/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Verify Social Media Post/i }),
+    );
+    const fileInput = screen.getByLabelText(
+      /Upload post screenshot/i,
+    ) as HTMLInputElement;
+    const sampleFile = new File(["dummy"], "post.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [sampleFile] } });
+    fireEvent.click(screen.getByRole("button", { name: /Extract Text/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/PII redacted:/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Verify Post Claims/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Not Verified \(No Public Source Checked\)/i),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Clear Screenshot/i }));
+    expect(
+      screen.queryByText(/Not Verified \(No Public Source Checked\)/i),
+    ).not.toBeInTheDocument();
   });
 
   it("screens medicine product and Clear Image resets product without affecting Claim Verification", async () => {
@@ -199,7 +319,7 @@ describe("DrugMyth AI Frontend", () => {
     });
 
     // Submit claim first
-    const input = screen.getByLabelText(/Claim or post text/i);
+    const input = screen.getByLabelText(/Enter a drug-related statement to verify/i);
     fireEvent.change(input, {
       target: { value: "Cannabis is harmless for teens." },
     });

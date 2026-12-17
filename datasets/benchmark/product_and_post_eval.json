@@ -1,0 +1,75 @@
+{
+  "dataset_version": "multimodal-pilot-v1",
+  "product_cases": [
+    {
+      "case_id": "prod_bm_1",
+      "lines": [
+        "Paracetamol Tablets IP 500mg",
+        "Batch No: APX2409B",
+        "Mfg Date: 01/2025",
+        "Exp Date: 12/2027",
+        "Mfd by: Apex Remedies Pvt Ltd"
+      ],
+      "expected_batch": "APX2409B",
+      "expected_verdict": "REGULATORY_ALERT_MATCH"
+    },
+    {
+      "case_id": "prod_bm_2",
+      "lines": [
+        "Ibuprofen Tablets 400mg",
+        "Batch No: IBU9001",
+        "Mfg Date: 06/2026",
+        "Exp Date: 01/2025",
+        "Mfd by: CleanCare Pharma"
+      ],
+      "expected_batch": "IBU9001",
+      "expected_verdict": "PACKAGING_DISCREPANCY"
+    },
+    {
+      "case_id": "prod_bm_3",
+      "lines": [
+        "Vitamin C Ascorbic Acid 500mg",
+        "Batch No: VIT88412",
+        "Mfg Date: 02/2026",
+        "Exp Date: 02/2029",
+        "Mfd by: Standard Health Labs"
+      ],
+      "expected_batch": "VIT88412",
+      "expected_verdict": "NO_MATCHING_ALERT"
+    },
+    {
+      "case_id": "prod_bm_4",
+      "lines": [],
+      "expected_batch": null,
+      "expected_verdict": "INSUFFICIENT_INFORMATION"
+    }
+  ],
+  "screenshot_cases": [
+    {
+      "case_id": "post_bm_1",
+      "lines": [
+        "@sample_account",
+        "Cannabis is completely harmless and safe for teenagers.",
+        "Likes"
+      ],
+      "expected_pii_redacted": true,
+      "expected_verdict": "REFUTED_MISLEADING"
+    },
+    {
+      "case_id": "post_bm_2",
+      "lines": [
+        "Naloxone reverses opioid overdose temporarily, though emergency medical care is still needed."
+      ],
+      "expected_pii_redacted": false,
+      "expected_verdict": "SUPPORTED"
+    },
+    {
+      "case_id": "post_bm_3",
+      "lines": [
+        "Kratom extracts eliminate all withdrawal symptoms with zero liver toxicity."
+      ],
+      "expected_pii_redacted": false,
+      "expected_verdict": "INSUFFICIENT_EVIDENCE"
+    }
+  ]
+}

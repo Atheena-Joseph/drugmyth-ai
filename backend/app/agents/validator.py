@@ -34,11 +34,15 @@ def validate_claim_report(
         }
     ]
 
-    if report.verdict in {
-        Verdict.SUPPORTED,
-        Verdict.REFUTED_MISLEADING,
-        Verdict.MIXED_CONTEXT_DEPENDENT,
-    } and not grounded_ids:
+    if (
+        report.verdict
+        in {
+            Verdict.SUPPORTED,
+            Verdict.REFUTED_MISLEADING,
+            Verdict.MIXED_CONTEXT_DEPENDENT,
+        }
+        and not grounded_ids
+    ):
         return ReportSynthesisOutput(
             verdict=Verdict.INSUFFICIENT_EVIDENCE,
             explanation=(

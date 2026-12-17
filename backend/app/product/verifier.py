@@ -1,19 +1,27 @@
 """Regulatory alert screening against CDSCO, WHO Medical Product Alerts, and openFDA."""
 
+import hashlib
 import json
+import secrets
 import time
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
 import httpx
+from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.models.entities import ProductAnalysisRecord, RegulatoryAlertRecord
 from app.product.vision import check_packaging_discrepancies, extract_packaging_info
 from app.schemas.products import (
     ExtractedPackagingInfo,
+    PackagingDiscrepancy,
+    ProductExtractResponse,
     ProductVerdict,
     ProductVerificationResponse,
+    ProductVerifyConfirmRequest,
     RegulatoryAlertMatch,
     RegulatorySourceChecked,
 )
@@ -28,6 +36,36 @@ def load_regulatory_registry(repo_root: Path | None = None) -> dict[str, Any]:
     if not path.exists():
         return {"sources": [], "alerts": []}
     return json.loads(path.read_text(encoding="utf-8"))  # type: ignore[no-any-return]
+
+
+def sync_regulatory_alerts_to_db(db: Session) -> int:
+    """Seed curated regulatory alerts into SQLite idempotently."""
+    registry = load_regulatory_registry()
+    alerts = list(registry.get("alerts", []))
+    count = 0
+    for a in alerts:
+        aid = str(a["alert_id"])
+        existing = db.get(RegulatoryAlertRecord, aid)
+        if existing is None:
+            db.add(
+                RegulatoryAlertRecord(
+                    alert_id=aid,
+                    source_agency=str(a["source_agency"]),
+                    alert_category=str(a.get("alert_category", "regulatory_notice")),
+                    product_name=str(a["product_name"]),
+                    manufacturer=str(a["manufacturer"]),
+                    batch_number=str(a["batch_number"]),
+                    jurisdiction=str(a.get("jurisdiction", "global")),
+                    reason=str(a["reason"]),
+                    issued_date=str(a["issued_date"]),
+                    url=str(a["url"]),
+                    is_live_api=bool(a.get("is_live_api", False)),
+                )
+            )
+            count += 1
+    if count > 0:
+        db.commit()
+    return count
 
 
 def _norm(val: str | None) -> str:
@@ -73,6 +111,8 @@ def _query_live_openfda(
                 RegulatoryAlertMatch(
                     alert_id=str(row.get("recall_number", "OPENFDA-LIVE")),
                     source_agency="openFDA",
+                    alert_category=str(row.get("classification", "FDA Recall")),
+                    jurisdiction="united_states",
                     match_strength="partial_identifier",
                     product_name=str(row.get("product_description", ""))[:120],
                     manufacturer=str(row.get("recalling_firm", "Unknown")),
@@ -88,61 +128,50 @@ def _query_live_openfda(
         return [], "live_unavailable_fallback_to_curated"
 
 
-def verify_medicine_product(
+def _screen_merged_product(
     *,
     settings: Settings,
-    raw_bytes: bytes | None = None,
-    filename: str | None = None,
-    overrides: dict[str, str | None] | None = None,
+    merged: ExtractedPackagingInfo,
+    discrepancies: list[PackagingDiscrepancy],
+    trace: list[TraceStepResponse],
+    run_id: str,
+    access_token: str | None = None,
+    simulate_source_unavailable: bool = False,
 ) -> ProductVerificationResponse:
-    """Extract packaging metadata via CV/OCR and screen against regulatory alerts."""
-    run_id = f"prod_{uuid.uuid4().hex[:14]}"
-    trace: list[TraceStepResponse] = []
-    t0 = time.monotonic()
-
-    if raw_bytes is not None and filename is not None:
-        extracted = extract_packaging_info(
-            raw_bytes, filename=filename, max_bytes=settings.max_image_bytes
-        )
-        trace.append(
-            TraceStepResponse(
-                step="cv_ocr_barcode_extraction",
-                status="completed",
-                reason_code="extracted_from_image",
-                duration_ms=int((time.monotonic() - t0) * 1000),
-            )
-        )
-    else:
-        extracted = ExtractedPackagingInfo()
-        trace.append(
-            TraceStepResponse(
-                step="cv_ocr_barcode_extraction",
-                status="skipped",
-                reason_code="manual_fields_only",
-            )
-        )
-
-    ov = overrides or {}
-    merged = extracted.model_copy(
-        update={
-            k: v.strip()
-            for k, v in ov.items()
-            if v is not None and v.strip() and k in ExtractedPackagingInfo.model_fields
-        }
-    )
-
-    t1 = time.monotonic()
-    discrepancies = check_packaging_discrepancies(merged)
-    trace.append(
-        TraceStepResponse(
-            step="packaging_consistency_check",
-            status="completed",
-            reason_code=f"discrepancies_{len(discrepancies)}",
-            duration_ms=int((time.monotonic() - t1) * 1000),
-        )
-    )
-
     t2 = time.monotonic()
+    checked_ts = datetime.now(UTC).isoformat()
+
+    if simulate_source_unavailable:
+        trace.append(
+            TraceStepResponse(
+                step="regulatory_alert_screening",
+                status="failed",
+                reason_code="sources_unavailable",
+                duration_ms=int((time.monotonic() - t2) * 1000),
+            )
+        )
+        return ProductVerificationResponse(
+            id=run_id,
+            verdict=ProductVerdict.SOURCE_UNAVAILABLE,
+            summary="Regulatory alert sources are currently unavailable; screening could not be completed.",
+            extracted=merged,
+            discrepancies=discrepancies,
+            matched_alerts=[],
+            sources_checked=[
+                RegulatorySourceChecked(
+                    agency="CDSCO/WHO/openFDA",
+                    name="Regulatory Alert Registry",
+                    url="https://www.who.int/teams/regulation-prequalification/incidents-and-SF/full-list-of-who-medical-product-alerts",
+                    status="unavailable",
+                    checked_at=checked_ts,
+                )
+            ],
+            limitations=["Regulatory lookup could not complete due to source unavailability."],
+            trace=trace,
+            mode="mock" if settings.llm_provider == "mock" else "live",
+            access_token=access_token,
+        )
+
     registry = load_regulatory_registry()
     alerts_data: list[dict[str, Any]] = list(registry.get("alerts", []))
     sources_checked = [
@@ -151,6 +180,7 @@ def verify_medicine_product(
             name=str(s["name"]),
             url=str(s["url"]),
             status="curated_registry_checked",
+            checked_at=checked_ts,
         )
         for s in registry.get("sources", [])
     ]
@@ -165,7 +195,10 @@ def verify_medicine_product(
         a_mfg = _norm(alert.get("manufacturer"))
         a_batch = _norm(alert.get("batch_number"))
 
-        batch_hit = bool(norm_batch and a_batch and (norm_batch == a_batch or norm_batch in a_batch))
+        # Exact batch match preserves exact alphanumeric characters
+        batch_hit = bool(
+            norm_batch and a_batch and (norm_batch == a_batch or norm_batch in a_batch)
+        )
         prod_hit = bool(
             norm_prod
             and a_prod
@@ -182,6 +215,8 @@ def verify_medicine_product(
                 RegulatoryAlertMatch(
                     alert_id=str(alert["alert_id"]),
                     source_agency=alert["source_agency"],
+                    alert_category=str(alert.get("alert_category", "regulatory_notice")),
+                    jurisdiction=str(alert.get("jurisdiction", "global")),
                     match_strength="exact_batch_and_product",
                     product_name=str(alert["product_name"]),
                     manufacturer=str(alert["manufacturer"]),
@@ -197,6 +232,8 @@ def verify_medicine_product(
                 RegulatoryAlertMatch(
                     alert_id=str(alert["alert_id"]),
                     source_agency=alert["source_agency"],
+                    alert_category=str(alert.get("alert_category", "regulatory_notice")),
+                    jurisdiction=str(alert.get("jurisdiction", "global")),
                     match_strength="partial_identifier",
                     product_name=str(alert["product_name"]),
                     manufacturer=str(alert["manufacturer"]),
@@ -251,8 +288,8 @@ def verify_medicine_product(
     elif critical_discrepancies:
         verdict = ProductVerdict.PACKAGING_DISCREPANCY
         summary = (
-            "Packaging inconsistencies (such as expiry/manufacture date inversion or barcode mismatch) "
-            "were detected and require physical inspection."
+            "Packaging inconsistencies (such as expiry/manufacture date inversion, two-image mismatch, "
+            "or barcode mismatch) were detected and require physical inspection."
         )
     elif not has_sufficient_id:
         verdict = ProductVerdict.INSUFFICIENT_INFORMATION
@@ -262,10 +299,7 @@ def verify_medicine_product(
         )
     else:
         verdict = ProductVerdict.NO_MATCHING_ALERT
-        summary = (
-            "No matching regulatory alert was found in the checked CDSCO, WHO, and openFDA records. "
-            "Absence of an alert does NOT guarantee authenticity."
-        )
+        summary = "No matching alert was found in the sources checked; this does not establish authenticity."
 
     mode: Literal["mock", "live"] = "mock" if settings.llm_provider == "mock" else "live"
     return ProductVerificationResponse(
@@ -279,4 +313,193 @@ def verify_medicine_product(
         limitations=limitations,
         trace=trace,
         mode=mode,
+        access_token=access_token,
+    )
+
+
+def create_ephemeral_product_extraction(
+    db: Session,
+    *,
+    settings: Settings,
+    raw_bytes: bytes,
+    filename: str,
+    secondary_bytes: bytes | None = None,
+    secondary_filename: str | None = None,
+    owner_id: str | None = None,
+) -> ProductExtractResponse:
+    """Step 1: Extract fields from primary (+ optional secondary) image into ephemeral DB record."""
+    t0 = time.monotonic()
+    primary = extract_packaging_info(
+        raw_bytes, filename=filename, max_bytes=settings.max_image_bytes
+    )
+    secondary: ExtractedPackagingInfo | None = None
+    if secondary_bytes is not None and secondary_filename is not None:
+        secondary = extract_packaging_info(
+            secondary_bytes,
+            filename=secondary_filename,
+            max_bytes=settings.max_image_bytes,
+        )
+
+    discrepancies = check_packaging_discrepancies(primary, secondary=secondary)
+    analysis_id = f"prod_{uuid.uuid4().hex[:14]}"
+    access_token = secrets.token_urlsafe(24)
+    token_hash = hashlib.sha256(access_token.encode("utf-8")).hexdigest()
+
+    rec = ProductAnalysisRecord(
+        id=analysis_id,
+        owner_id=owner_id,
+        ephemeral_token_hash=token_hash,
+        extracted_json=primary.model_dump_json(),
+        discrepancies_json=json.dumps([d.model_dump() for d in discrepancies]),
+        expires_at=datetime.now(UTC) + timedelta(hours=settings.ephemeral_ttl_hours),
+    )
+    db.add(rec)
+    db.commit()
+
+    trace = [
+        TraceStepResponse(
+            step="cv_ocr_barcode_extraction",
+            status="completed",
+            reason_code="two_images" if secondary else "single_image",
+            duration_ms=int((time.monotonic() - t0) * 1000),
+        )
+    ]
+    return ProductExtractResponse(
+        analysis_id=analysis_id,
+        access_token=access_token,
+        extracted=primary,
+        secondary_extracted=secondary,
+        discrepancies=discrepancies,
+        looks_like_social_screenshot=primary.looks_like_social_screenshot,
+        trace=trace,
+    )
+
+
+def verify_extracted_product(
+    db: Session,
+    *,
+    settings: Settings,
+    analysis_id: str,
+    confirm: ProductVerifyConfirmRequest,
+) -> ProductVerificationResponse:
+    """Step 2: Screen confirmed product identifiers against regulatory alerts."""
+    rec = db.get(ProductAnalysisRecord, analysis_id)
+    if rec is None:
+        raise LookupError("Product analysis record not found or expired.")
+
+    observed = ExtractedPackagingInfo.model_validate_json(rec.extracted_json)
+    updates: dict[str, object] = {}
+    corrected: list[str] = list(observed.corrected_fields)
+    for field in (
+        "product_name",
+        "manufacturer",
+        "batch_number",
+        "manufacturing_date",
+        "expiry_date",
+        "strength_or_form",
+        "country_market",
+        "barcode_or_qr",
+    ):
+        val = getattr(confirm, field)
+        if val is not None and val.strip():
+            cleaned = val.strip()
+            if cleaned != (getattr(observed, field) or ""):
+                corrected.append(field)
+            updates[field] = cleaned
+
+    updates["corrected_fields"] = sorted(set(corrected))
+    merged = observed.model_copy(update=updates)
+    discrepancies = check_packaging_discrepancies(merged)
+    trace = [
+        TraceStepResponse(
+            step="user_identifier_confirmation",
+            status="completed",
+            reason_code=f"corrected_{len(corrected)}",
+        )
+    ]
+
+    result = _screen_merged_product(
+        settings=settings,
+        merged=merged,
+        discrepancies=discrepancies,
+        trace=trace,
+        run_id=analysis_id,
+    )
+    rec.result_json = result.model_dump_json()
+    db.commit()
+    return result
+
+
+def verify_medicine_product(
+    *,
+    settings: Settings,
+    raw_bytes: bytes | None = None,
+    filename: str | None = None,
+    secondary_bytes: bytes | None = None,
+    secondary_filename: str | None = None,
+    overrides: dict[str, str | None] | None = None,
+) -> ProductVerificationResponse:
+    """Single-step compatibility wrapper combining extraction + regulatory screening."""
+    run_id = f"prod_{uuid.uuid4().hex[:14]}"
+    trace: list[TraceStepResponse] = []
+    t0 = time.monotonic()
+
+    secondary: ExtractedPackagingInfo | None = None
+    if raw_bytes is not None and filename is not None:
+        extracted = extract_packaging_info(
+            raw_bytes, filename=filename, max_bytes=settings.max_image_bytes
+        )
+        if secondary_bytes is not None and secondary_filename is not None:
+            secondary = extract_packaging_info(
+                secondary_bytes,
+                filename=secondary_filename,
+                max_bytes=settings.max_image_bytes,
+            )
+        trace.append(
+            TraceStepResponse(
+                step="cv_ocr_barcode_extraction",
+                status="completed",
+                reason_code="extracted_from_image",
+                duration_ms=int((time.monotonic() - t0) * 1000),
+            )
+        )
+    else:
+        extracted = ExtractedPackagingInfo()
+        trace.append(
+            TraceStepResponse(
+                step="cv_ocr_barcode_extraction",
+                status="skipped",
+                reason_code="manual_fields_only",
+            )
+        )
+
+    ov = overrides or {}
+    corrected: list[str] = []
+    updates: dict[str, object] = {}
+    for k, v in ov.items():
+        if v is not None and v.strip() and k in ExtractedPackagingInfo.model_fields:
+            cleaned = v.strip()
+            if cleaned != (getattr(extracted, k) or ""):
+                corrected.append(k)
+            updates[k] = cleaned
+    updates["corrected_fields"] = corrected
+    merged = extracted.model_copy(update=updates)
+
+    t1 = time.monotonic()
+    discrepancies = check_packaging_discrepancies(merged, secondary=secondary)
+    trace.append(
+        TraceStepResponse(
+            step="packaging_consistency_check",
+            status="completed",
+            reason_code=f"discrepancies_{len(discrepancies)}",
+            duration_ms=int((time.monotonic() - t1) * 1000),
+        )
+    )
+
+    return _screen_merged_product(
+        settings=settings,
+        merged=merged,
+        discrepancies=discrepancies,
+        trace=trace,
+        run_id=run_id,
     )

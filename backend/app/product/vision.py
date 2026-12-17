@@ -11,9 +11,11 @@ import pytesseract
 import zxingcpp
 from PIL import Image, ImageOps
 
+from app.safety.guards import detect_document_injection
 from app.schemas.products import ExtractedPackagingInfo, PackagingDiscrepancy
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_IMAGE_PIXELS = 40_000_000  # Decompression-bomb ceiling
 
 
 class ImageValidationError(ValueError):
@@ -28,9 +30,9 @@ def validate_and_load_image(
     raw_bytes: bytes,
     *,
     filename: str,
-    max_bytes: int = 8 * 1024 * 1024,
+    max_bytes: int = 10 * 1024 * 1024,
 ) -> Image.Image:
-    """Validate image magic bytes, extension, and size before decoding."""
+    """Validate signature, extension, size, pixel bounds, strip EXIF, and decode safely."""
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
         raise ImageValidationError(
@@ -45,34 +47,43 @@ def validate_and_load_image(
             f"Uploaded image exceeds maximum limit ({max_bytes} bytes).",
         )
 
+    Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
     try:
         probe = Image.open(BytesIO(raw_bytes))
+        if probe.format and probe.format.upper() not in {"JPEG", "PNG", "WEBP"}:
+            raise ImageValidationError(
+                "UNSUPPORTED_IMAGE_FORMAT",
+                f"Image format '{probe.format}' is not supported.",
+            )
         probe.verify()
         loaded: Image.Image = Image.open(BytesIO(raw_bytes))
+        if loaded.width * loaded.height > MAX_IMAGE_PIXELS:
+            raise ImageValidationError(
+                "IMAGE_DIMENSIONS_TOO_LARGE",
+                "Image pixel dimensions exceed safe processing limit.",
+            )
         transposed = ImageOps.exif_transpose(loaded)
+        # Re-encode into clean RGB surface (strips EXIF/GPS/camera metadata)
         img: Image.Image = (transposed if transposed is not None else loaded).convert("RGB")
+    except ImageValidationError:
+        raise
     except Exception as exc:
         raise ImageValidationError(
             "INVALID_IMAGE_FILE",
             f"Could not decode image file safely: {exc}",
         ) from exc
 
-    if img.format and img.format.upper() not in {"JPEG", "PNG", "WEBP"}:
-        # Note: after convert("RGB"), img.format may be None; already verified via img.verify()
-        raise ImageValidationError(
-            "UNSUPPORTED_IMAGE_FORMAT",
-            f"Image format '{img.format}' is not supported.",
-        )
     return img
 
 
-def _compute_sharpness(rgb_array: np.ndarray) -> float:
+def compute_sharpness(rgb_array: np.ndarray) -> float:
+    """Laplacian variance sharpness indicator."""
     gray = cv2.cvtColor(rgb_array, cv2.COLOR_RGB2GRAY)
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
-def _decode_barcodes(img: Image.Image, rgb_array: np.ndarray) -> tuple[str | None, str | None]:
-    """Decode 1D/2D barcodes & QR codes via zxing-cpp with OpenCV QR fallback."""
+def decode_barcodes(img: Image.Image, rgb_array: np.ndarray) -> tuple[str | None, str | None]:
+    """Decode 1D/2D barcodes & QR codes as untrusted text (never executes embedded links)."""
     try:
         results = zxingcpp.read_barcodes(img)
         if results:
@@ -92,14 +103,12 @@ def _decode_barcodes(img: Image.Image, rgb_array: np.ndarray) -> tuple[str | Non
     return None, None
 
 
-def _run_ocr(rgb_array: np.ndarray) -> str:
-    """Run grayscale + upscaled Tesseract OCR on packaging image."""
+def run_ocr_on_rgb(rgb_array: np.ndarray) -> str:
+    """Run grayscale + upscaled Tesseract OCR on RGB numpy image."""
     gray = cv2.cvtColor(rgb_array, cv2.COLOR_RGB2GRAY)
     h, w = gray.shape[:2]
     if w < 900:
-        scale = 2
-        gray = cv2.resize(gray, (w * scale, h * scale), interpolation=cv2.INTER_CUBIC)
-    # Mild contrast normalization preserves printed drug label characters
+        gray = cv2.resize(gray, (w * 2, h * 2), interpolation=cv2.INTER_CUBIC)
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
     enhanced = clahe.apply(gray)
     text = pytesseract.image_to_string(enhanced, config="--psm 6")
@@ -122,15 +131,24 @@ _MFG_BY_RE = re.compile(
     r"(?:mfd\.?\s*by|manufactured\s*by|manufacturer)\s*[:\-]?\s*([^\n\r]{3,80})",
     re.I,
 )
+_STRENGTH_RE = re.compile(
+    r"\b([0-9]+(?:\.[0-9]+)?\s*(?:mg|mcg|g|ml|iu|%)(?:\s*/\s*[0-9]*\s*ml)?)\b",
+    re.I,
+)
+_SOCIAL_SCREENSHOT_CUES = re.compile(
+    r"\b(likes|comments|reposts?|retweets?|forwarded|instagram|whatsapp|facebook|follow|reply|subscribe)\b",
+    re.I,
+)
 
 
 def parse_label_fields(ocr_text: str) -> dict[str, str | None]:
-    """Extract structured pharmaceutical packaging identifiers from raw OCR text."""
+    """Extract structured pharmaceutical packaging identifiers preserving exact batch tokens."""
     lines = [ln.strip() for ln in ocr_text.splitlines() if ln.strip()]
     batch_m = _BATCH_RE.search(ocr_text)
     mfg_m = _MFG_RE.search(ocr_text)
     exp_m = _EXP_RE.search(ocr_text)
     by_m = _MFG_BY_RE.search(ocr_text)
+    strength_m = _STRENGTH_RE.search(ocr_text)
 
     product_name: str | None = None
     for ln in lines:
@@ -149,7 +167,17 @@ def parse_label_fields(ocr_text: str) -> dict[str, str | None]:
         "batch_number": batch_m.group(1).strip().upper() if batch_m else None,
         "manufacturing_date": mfg_m.group(1).strip() if mfg_m else None,
         "expiry_date": exp_m.group(1).strip() if exp_m else None,
+        "strength_or_form": strength_m.group(1).strip() if strength_m else None,
     }
+
+
+def _looks_like_social_post(ocr_text: str, fields: dict[str, str | None]) -> bool:
+    has_handle = bool(re.search(r"@[A-Za-z0-9_.]{2,30}", ocr_text))
+    social_hits = len(_SOCIAL_SCREENSHOT_CUES.findall(ocr_text))
+    has_pharma_ids = bool(
+        fields.get("batch_number") or fields.get("manufacturing_date") or fields.get("expiry_date")
+    )
+    return (has_handle or social_hits >= 2) and not has_pharma_ids
 
 
 def _parse_month_year(raw: str | None) -> date | None:
@@ -167,8 +195,10 @@ def _parse_month_year(raw: str | None) -> date | None:
 
 def check_packaging_discrepancies(
     info: ExtractedPackagingInfo,
+    *,
+    secondary: ExtractedPackagingInfo | None = None,
 ) -> list[PackagingDiscrepancy]:
-    """Detect date inversions, expired labels, barcode mismatches, and poor image quality."""
+    """Detect date inversions, expired labels, barcode mismatches, 2-image mismatches, and QR injection."""
     discrepancies: list[PackagingDiscrepancy] = []
 
     if info.image_width > 0 and (info.image_width < 180 or info.image_height < 120):
@@ -215,18 +245,62 @@ def check_packaging_discrepancies(
             )
         )
 
-    if info.barcode_or_qr and info.batch_number:
-        bc_up = info.barcode_or_qr.upper()
-        # Check if barcode explicitly carries a BATCH:/LOT: tag that disagrees with printed batch
-        m = re.search(r"(?:BATCH|LOT)\s*[:=]\s*([A-Z0-9\-/]+)", bc_up)
-        if m and m.group(1) != info.batch_number.upper():
+    if info.barcode_or_qr:
+        if detect_document_injection(info.barcode_or_qr):
             discrepancies.append(
                 PackagingDiscrepancy(
-                    code="BARCODE_BATCH_MISMATCH",
+                    code="QR_INJECTION_SIGNAL_IGNORED",
+                    severity="warning",
+                    description=(
+                        "Embedded instruction-like text in barcode/QR payload was treated strictly "
+                        "as untrusted text and ignored."
+                    ),
+                )
+            )
+        if info.batch_number:
+            bc_up = info.barcode_or_qr.upper()
+            m = re.search(r"(?:BATCH|LOT)\s*[:=]\s*([A-Z0-9\-/]+)", bc_up)
+            if m and m.group(1) != info.batch_number.upper():
+                discrepancies.append(
+                    PackagingDiscrepancy(
+                        code="BARCODE_BATCH_MISMATCH",
+                        severity="critical",
+                        description=(
+                            f"Barcode batch identifier ({m.group(1)}) differs from printed "
+                            f"batch number ({info.batch_number})."
+                        ),
+                    )
+                )
+
+    if secondary is not None:
+        if (
+            info.batch_number
+            and secondary.batch_number
+            and info.batch_number.upper() != secondary.batch_number.upper()
+        ):
+            discrepancies.append(
+                PackagingDiscrepancy(
+                    code="TWO_IMAGE_BATCH_MISMATCH",
                     severity="critical",
                     description=(
-                        f"Barcode batch identifier ({m.group(1)}) differs from printed "
-                        f"batch number ({info.batch_number})."
+                        f"Primary image batch ({info.batch_number}) differs from secondary "
+                        f"image batch ({secondary.batch_number})."
+                    ),
+                )
+            )
+        if (
+            info.product_name
+            and secondary.product_name
+            and info.product_name.lower() not in secondary.product_name.lower()
+            and secondary.product_name.lower() not in info.product_name.lower()
+        ):
+            discrepancies.append(
+                PackagingDiscrepancy(
+                    code="TWO_IMAGE_PRODUCT_MISMATCH",
+                    severity="warning",
+                    description=(
+                        f"Primary product text ('{info.product_name}') differs from secondary "
+                        f"image ('{secondary.product_name}')."
                     ),
                 )
             )
@@ -255,15 +329,16 @@ def extract_packaging_info(
     raw_bytes: bytes,
     *,
     filename: str,
-    max_bytes: int = 8 * 1024 * 1024,
+    max_bytes: int = 10 * 1024 * 1024,
 ) -> ExtractedPackagingInfo:
     """Run CV quality check, barcode/QR decoding, and Tesseract OCR on an uploaded image."""
     img = validate_and_load_image(raw_bytes, filename=filename, max_bytes=max_bytes)
     rgb = np.array(img)
-    sharpness = _compute_sharpness(rgb)
-    barcode_val, barcode_fmt = _decode_barcodes(img, rgb)
-    ocr_text = _run_ocr(rgb)
+    sharpness = compute_sharpness(rgb)
+    barcode_val, barcode_fmt = decode_barcodes(img, rgb)
+    ocr_text = run_ocr_on_rgb(rgb)
     fields = parse_label_fields(ocr_text)
+    social_flag = _looks_like_social_post(ocr_text, fields)
 
     return ExtractedPackagingInfo(
         product_name=fields["product_name"],
@@ -271,10 +346,12 @@ def extract_packaging_info(
         batch_number=fields["batch_number"],
         manufacturing_date=fields["manufacturing_date"],
         expiry_date=fields["expiry_date"],
+        strength_or_form=fields["strength_or_form"],
         barcode_or_qr=barcode_val,
         barcode_format=barcode_fmt,
         raw_ocr_text=ocr_text,
         image_width=img.width,
         image_height=img.height,
         sharpness_score=round(sharpness, 2),
+        looks_like_social_screenshot=social_flag,
     )

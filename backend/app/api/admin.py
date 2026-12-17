@@ -181,7 +181,10 @@ async def admin_ingest_source(
     if outcome.status == "failed":
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": "INGEST_PARSE_ERROR", "message": outcome.error_message or "Parse failed"},
+            detail={
+                "code": "INGEST_PARSE_ERROR",
+                "message": outcome.error_message or "Parse failed",
+            },
         )
 
     return {
@@ -225,7 +228,9 @@ def admin_patch_source(
 
     eligible = src.enabled and src.approval_status == "approved"
     chunk_ids: list[str] = []
-    for doc in db.scalars(select(Document).where(Document.source_id == src.id, Document.is_current.is_(True))).all():
+    for doc in db.scalars(
+        select(Document).where(Document.source_id == src.id, Document.is_current.is_(True))
+    ).all():
         for ch in db.scalars(select(Chunk).where(Chunk.document_id == doc.id)).all():
             ch.retrieval_eligible = eligible
             chunk_ids.append(ch.id)

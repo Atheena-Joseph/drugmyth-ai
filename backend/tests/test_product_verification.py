@@ -102,3 +102,66 @@ def test_product_rejects_unsupported_file_type(client: TestClient) -> None:
     )
     assert resp.status_code == 422
     assert resp.json()["detail"]["code"] == "UNSUPPORTED_IMAGE_TYPE"
+
+
+def test_product_two_step_extract_confirm_and_two_image_mismatch(client: TestClient) -> None:
+    side1 = _render_label_png(
+        [
+            "Paracetamol Tablets IP 500mg",
+            "Batch No: APX2409B",
+            "Mfg Date: 01/2025",
+            "Exp Date: 12/2027",
+        ]
+    )
+    side2 = _render_label_png(
+        [
+            "Paracetamol Tablets IP 500mg",
+            "Batch No: ZZZ9999K",
+        ]
+    )
+    ext = client.post(
+        "/api/v1/products/extract",
+        files=[
+            ("file", ("front.png", side1, "image/png")),
+            ("secondary_file", ("back.png", side2, "image/png")),
+        ],
+    )
+    assert ext.status_code == 200
+    edata = ext.json()
+    codes = {d["code"] for d in edata["discrepancies"]}
+    assert "TWO_IMAGE_BATCH_MISMATCH" in codes
+
+    aid = edata["analysis_id"]
+    tok = edata["access_token"]
+    ver = client.post(
+        f"/api/v1/products/{aid}/verify",
+        headers={"X-Access-Token": tok},
+        json={
+            "product_name": "Paracetamol Tablets IP 500mg",
+            "manufacturer": "Apex Remedies Pvt Ltd",
+            "batch_number": "APX2409B",
+        },
+    )
+    assert ver.status_code == 200
+    vdata = ver.json()
+    assert vdata["verdict"] == "REGULATORY_ALERT_MATCH"
+    assert "manufacturer" in vdata["extracted"]["corrected_fields"]
+    assert (
+        client.delete(f"/api/v1/products/{aid}", headers={"X-Access-Token": tok}).status_code == 200
+    )
+
+
+def test_product_flags_social_screenshot_uploaded_by_mistake(client: TestClient) -> None:
+    social = _render_label_png(
+        [
+            "@viral_account",
+            "Cannabis is harmless!",
+            "Likes Comments Forwarded",
+        ]
+    )
+    ext = client.post(
+        "/api/v1/products/extract",
+        files={"file": ("social.png", social, "image/png")},
+    )
+    assert ext.status_code == 200
+    assert ext.json()["looks_like_social_screenshot"] is True

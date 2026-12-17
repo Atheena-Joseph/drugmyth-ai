@@ -25,13 +25,17 @@ def test_verifiable_claim_has_grounded_citations_and_valid_chunks(client: TestCl
     assert set(cited).issubset(evidence_ids)
     assert len(data["claims"][0]["contradictory_evidence_ids"]) >= 1
     assert "NIDA" in data["claims"][0]["explanation"]
+    assert "[1]" in data["claims"][0]["explanation"]
     assert data["claims"][0]["confidence"] is None
 
 
 def test_missing_evidence_triggers_abstention_never_fabrication(client: TestClient) -> None:
     resp = client.post(
         "/api/v1/verify",
-        json={"text": "Kratom extracts eliminate all withdrawal with zero liver toxicity.", "language": "en"},
+        json={
+            "text": "Kratom extracts eliminate all withdrawal with zero liver toxicity.",
+            "language": "en",
+        },
     )
     assert resp.status_code == 200
     data = resp.json()

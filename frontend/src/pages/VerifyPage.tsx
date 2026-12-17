@@ -50,6 +50,11 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const requestGenRef = useRef(0);
+
+  const hasAnythingToClear = Boolean(
+    text || result || error || loading || deletedNotice,
+  );
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -60,6 +65,7 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const myGen = ++requestGenRef.current;
 
     setLoading(true);
     setError(null);
@@ -74,11 +80,14 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
         authToken,
         controller.signal,
       );
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && myGen === requestGenRef.current) {
         setResult(res);
       }
     } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") {
+      if (
+        (err instanceof DOMException && err.name === "AbortError") ||
+        myGen !== requestGenRef.current
+      ) {
         return;
       }
       if (err instanceof ApiError && err.status === 503) {
@@ -91,13 +100,14 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
         setError("Verification request failed.");
       }
     } finally {
-      if (abortRef.current === controller) {
+      if (myGen === requestGenRef.current) {
         setLoading(false);
       }
     }
   };
 
   const handleClear = () => {
+    requestGenRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
     setText("");
@@ -125,9 +135,10 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
             Verify a Drug or Substance-Use Claim
           </h2>
           <p className="text-sm text-slate-600">
-            Submit a claim in English, Malayalam (മലയാളം), or Manglish. Claims
-            are decomposed, checked against approved public-health sources, and
-            answered with citations or explicit abstention.
+            Enter a drug-related statement to verify in English, Malayalam
+            (മലയാളം), or Manglish. Claims are decomposed, checked against
+            approved public-health sources, and answered with citations or
+            explicit abstention.
           </p>
         </div>
 
@@ -157,7 +168,7 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
               htmlFor="claim-input"
               className="block text-sm font-medium text-slate-800 mb-1.5"
             >
-              Claim or post text
+              Enter a drug-related statement to verify
             </label>
             <textarea
               ref={textareaRef}
@@ -215,8 +226,9 @@ export function VerifyPage({ authToken }: VerifyPageProps) {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={!hasAnythingToClear}
                 onClick={handleClear}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
               >
                 Clear
               </button>

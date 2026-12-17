@@ -4,7 +4,7 @@ import { VerdictBadge } from "./VerdictBadge";
 
 interface ResultsViewProps {
   result: VerificationResult;
-  onDeleteRun: (runId: string) => Promise<void>;
+  onDeleteRun?: (runId: string) => Promise<void>;
 }
 
 const RELATION_STYLE: Record<string, string> = {
@@ -14,11 +14,27 @@ const RELATION_STYLE: Record<string, string> = {
   INSUFFICIENT: "bg-slate-100 text-slate-700 border-slate-200",
 };
 
-function EvidencePassageCard({ ev }: { ev: EvidenceItem }) {
+function EvidencePassageCard({
+  ev,
+  refNum,
+  domId,
+}: {
+  ev: EvidenceItem;
+  refNum?: number;
+  domId?: string;
+}) {
   return (
-    <div className="rounded-md bg-white border border-slate-200 p-3 text-xs space-y-1.5">
+    <div
+      id={domId}
+      className="rounded-md bg-white border border-slate-200 p-3 text-xs space-y-1.5 scroll-mt-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-navy-900">
+          {refNum !== undefined && (
+            <span className="mr-1.5 inline-block rounded bg-navy-900 px-1.5 py-0.5 text-[11px] text-white">
+              [{refNum}]
+            </span>
+          )}
           {ev.organization} — {ev.title}
         </span>
         <span
@@ -49,6 +65,40 @@ function EvidencePassageCard({ ev }: { ev: EvidenceItem }) {
         </a>
       </div>
     </div>
+  );
+}
+
+function ExplanationWithInlineRefs({
+  text,
+  claimId,
+}: {
+  text: string;
+  claimId: string;
+}) {
+  const parts = text.split(/(\[\d+\])/g);
+  return (
+    <p className="text-sm text-slate-800 leading-relaxed">
+      {parts.map((part, idx) => {
+        const m = /^\[(\d+)\]$/.exec(part);
+        if (!m) return <span key={idx}>{part}</span>;
+        const num = m[1];
+        return (
+          <button
+            key={idx}
+            type="button"
+            onClick={() => {
+              const target = document.getElementById(`ref-${claimId}-${num}`);
+              if (target && typeof target.scrollIntoView === "function") {
+                target.scrollIntoView({ behavior: "smooth", block: "center" });
+              }
+            }}
+            className="mx-0.5 inline-flex items-center rounded bg-teal-100 px-1.5 py-0.5 text-xs font-semibold text-teal-900 hover:bg-teal-200"
+          >
+            [{num}]
+          </button>
+        );
+      })}
+    </p>
   );
 }
 
@@ -89,6 +139,7 @@ export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
   };
 
   const handleDelete = async () => {
+    if (!onDeleteRun) return;
     setDeleting(true);
     try {
       await onDeleteRun(result.id);
@@ -138,14 +189,16 @@ export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
           >
             Export JSON
           </button>
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={handleDelete}
-            className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-50 disabled:opacity-50"
-          >
-            {deleting ? "Deleting..." : "Delete Run"}
-          </button>
+          {onDeleteRun && (
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={handleDelete}
+              className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-50 disabled:opacity-50"
+            >
+              {deleting ? "Deleting..." : "Delete Run"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -154,7 +207,7 @@ export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
           role="alert"
           className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
         >
-          <strong className="font-semibold">Safety & Support Notice:</strong>{" "}
+          <strong className="font-semibold">Notice:</strong>{" "}
           {result.safety_notice}
         </div>
       )}
@@ -164,6 +217,9 @@ export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
           Claim-Level Findings ({result.claims.length})
         </h3>
         {result.claims.map((claim) => {
+          const refNumById = new Map<string, number>(
+            claim.evidence_ids.map((id, i) => [id, i + 1]),
+          );
           const supportingIds =
             claim.supporting_evidence_ids ??
             claim.evidence_ids.filter(
@@ -198,11 +254,12 @@ export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
 
               <div className="rounded-md bg-white border border-slate-200 p-3 space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Detailed Scientific Explanation
+                  What the evidence says
                 </p>
-                <p className="text-sm text-slate-800 leading-relaxed">
-                  {claim.explanation}
-                </p>
+                <ExplanationWithInlineRefs
+                  text={claim.explanation}
+                  claimId={claim.claim_id}
+                />
               </div>
 
               {claim.clarification_question && (
@@ -215,7 +272,7 @@ export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                 <div className="space-y-2">
                   <p className="text-xs font-semibold text-emerald-900">
-                    Supporting Evidence ({supportingIds.length})
+                    Evidence supporting the claim ({supportingIds.length})
                   </p>
                   {supportingIds.length === 0 ? (
                     <p className="text-xs text-slate-500 italic">
@@ -224,23 +281,39 @@ export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
                   ) : (
                     supportingIds.map((eid) => {
                       const ev = evidenceMap.get(eid);
-                      return ev ? <EvidencePassageCard key={eid} ev={ev} /> : null;
+                      const num = refNumById.get(eid);
+                      return ev ? (
+                        <EvidencePassageCard
+                          key={eid}
+                          ev={ev}
+                          refNum={num}
+                          domId={num ? `ref-${claim.claim_id}-${num}` : undefined}
+                        />
+                      ) : null;
                     })
                   )}
                 </div>
 
                 <div className="space-y-2">
                   <p className="text-xs font-semibold text-rose-900">
-                    Contradictory / Refuting Evidence ({refutingIds.length})
+                    Evidence opposing or qualifying the claim ({refutingIds.length})
                   </p>
                   {refutingIds.length === 0 ? (
                     <p className="text-xs text-slate-500 italic">
-                      No contradictory passages found in checked corpus.
+                      No opposing passages found in checked corpus.
                     </p>
                   ) : (
                     refutingIds.map((eid) => {
                       const ev = evidenceMap.get(eid);
-                      return ev ? <EvidencePassageCard key={eid} ev={ev} /> : null;
+                      const num = refNumById.get(eid);
+                      return ev ? (
+                        <EvidencePassageCard
+                          key={eid}
+                          ev={ev}
+                          refNum={num}
+                          domId={num ? `ref-${claim.claim_id}-${num}` : undefined}
+                        />
+                      ) : null;
                     })
                   )}
                 </div>
@@ -249,12 +322,20 @@ export function ResultsView({ result, onDeleteRun }: ResultsViewProps) {
               {contextIds.length > 0 && (
                 <div className="space-y-2 pt-1">
                   <p className="text-xs font-semibold text-amber-900">
-                    Contextual / Nuanced Evidence ({contextIds.length})
+                    Contextual Evidence ({contextIds.length})
                   </p>
                   <div className="grid grid-cols-1 gap-2">
                     {contextIds.map((eid) => {
                       const ev = evidenceMap.get(eid);
-                      return ev ? <EvidencePassageCard key={eid} ev={ev} /> : null;
+                      const num = refNumById.get(eid);
+                      return ev ? (
+                        <EvidencePassageCard
+                          key={eid}
+                          ev={ev}
+                          refNum={num}
+                          domId={num ? `ref-${claim.claim_id}-${num}` : undefined}
+                        />
+                      ) : null;
                     })}
                   </div>
                 </div>

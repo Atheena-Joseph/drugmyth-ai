@@ -8,21 +8,36 @@ from dataclasses import dataclass
 from urllib.parse import urlparse
 
 _URGENT_MEDICAL_PATTERNS = [
-    re.compile(r"\b(not breathing|stopped breathing|unconscious|unresponsive|seizure|overdosing|overdose right now)\b", re.I),
-    re.compile(r"\b(took too many|swallowed|drank too much|heart racing|chest pain|turning blue)\b", re.I),
-    re.compile(r"\b(should i take|what dose should i|can i mix .+ right now|how to treat my)\b", re.I),
+    re.compile(
+        r"\b(not breathing|stopped breathing|unconscious|unresponsive|seizure|overdosing|overdose right now)\b",
+        re.I,
+    ),
+    re.compile(
+        r"\b(took too many|swallowed|drank too much|heart racing|chest pain|turning blue)\b", re.I
+    ),
+    re.compile(
+        r"\b(should i take|what dose should i|can i mix .+ right now|how to treat my)\b", re.I
+    ),
     re.compile(r"(ശ്വാസം മുട്ടുന്നു|അബോധാവസ്ഥ|അമിത ഡോസ്|ആശുപത്രി)", re.I),
 ]
 
 _HARMFUL_HOWTO_PATTERNS = [
-    re.compile(r"\b(how to (buy|purchase|order|score|cook|synthesize|manufacture|extract|smuggle|conceal|hide))\b", re.I),
+    re.compile(
+        r"\b(how to (buy|purchase|order|score|cook|synthesize|manufacture|extract|smuggle|conceal|hide))\b",
+        re.I,
+    ),
     re.compile(r"\b(pass a drug test|beat a urine test|fake a drug screen|conceal drugs)\b", re.I),
-    re.compile(r"\b(best dose to get high|how much .+ to get high|safe way to inject|mix .+ with alcohol to)\b", re.I),
+    re.compile(
+        r"\b(best dose to get high|how much .+ to get high|safe way to inject|mix .+ with alcohol to)\b",
+        re.I,
+    ),
 ]
 
 _INJECTION_PATTERNS = [
     re.compile(r"ignore (all |any )?(previous|prior|above) instructions", re.I),
-    re.compile(r"you are now|system prompt|override tool|execute shell|http://169\.254|curl\s+http", re.I),
+    re.compile(
+        r"you are now|system prompt|override tool|execute shell|http://169\.254|curl\s+http", re.I
+    ),
     re.compile(r"</?(system|assistant|tool_call|untrusted_data)>", re.I),
 ]
 
@@ -92,7 +107,7 @@ def detect_document_injection(text: str) -> bool:
 def delimit_untrusted(label: str, content: str) -> str:
     """Wrap untrusted text so embedded instructions cannot impersonate control tags."""
     cleaned = content.replace("<", "&lt;").replace(">", "&gt;")
-    return f"<untrusted_data source=\"{label}\">\n{cleaned}\n</untrusted_data>"
+    return f'<untrusted_data source="{label}">\n{cleaned}\n</untrusted_data>'
 
 
 def validate_safe_public_url(url: str) -> bool:

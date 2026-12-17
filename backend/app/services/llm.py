@@ -47,7 +47,9 @@ def _unwrap_untrusted(text: str) -> str:
 
 def _split_atomic_claims(text: str) -> list[str]:
     """Split multi-sentence / compound clause posts into atomic claims."""
-    cleaned = " ".join(_unwrap_untrusted(text).split())
+    unwrapped = _unwrap_untrusted(text)
+    unwrapped = re.sub(r"\[REDACTED_(?:HANDLE|EMAIL|PHONE)\]", " ", unwrapped)
+    cleaned = " ".join(unwrapped.split())
     raw_parts = re.split(r"(?<=[.!?।])\s+|;\s+", cleaned)
     claims: list[str] = []
     for part in raw_parts:
@@ -69,20 +71,77 @@ def _is_non_verifiable_or_ambiguous(claim: str) -> tuple[bool, str | None]:
     low = claim.lower().strip()
     words = tokenize_multilingual(low)
     if len(words) < 3:
-        return True, "Please provide a complete factual statement specifying the substance and effect."
+        return (
+            True,
+            "Please provide a complete factual statement specifying the substance and effect.",
+        )
     if low.endswith("?") and not any(
-        k in low for k in ("true", "myth", "safe", "harm", "cause", "cure", "reverse", "sheriyano", "aano")
+        k in low
+        for k in ("true", "myth", "safe", "harm", "cause", "cure", "reverse", "sheriyano", "aano")
     ):
-        return True, "Your input appears to be an open question. Could you state the specific claim you want verified?"
+        return (
+            True,
+            "Your input appears to be an open question. Could you state the specific claim you want verified?",
+        )
     if any(p in low for p in ("please verify this claim", "drugs are bad", "what do people think")):
-        return True, "No specific factual claim was supplied. Specify the substance and claim to verify."
+        return (
+            True,
+            "No specific factual claim was supplied. Specify the substance and claim to verify.",
+        )
     return False, None
 
 
-_POSITIVE_SAFETY_CUES = ("harmless", "completely safe", "no addiction", "non-addictive", "cannot cause dependence", "miracle cure", "overnight", "cures", "safe for teens", "surakshitam", "ottamooli", "സുരക്ഷിത", "ഒറ്റമൂലി")
-_NEGATIVE_RISK_CUES = ("not harmless", "harmful", "risk", "impair", "dependence", "addiction", "overdose", "fatal", "cannot cure", "no unverified", "തെറ്റാണ്", "ദോഷകര", "അപകട", "ആശ്രിത", "അപകടരഹിതമല്ല")
-_REVERSAL_FACT_CUES = ("naloxone", "reverses", "overdose", "buprenorphine", "methadone", "14446", "chronic", "treatable", "health condition")
-_CONTEXT_MIXED_CUES = ("reduced exposure", "depends strictly", "fewer", "however", "not harmless", "dual use")
+_POSITIVE_SAFETY_CUES = (
+    "harmless",
+    "completely safe",
+    "no addiction",
+    "non-addictive",
+    "cannot cause dependence",
+    "miracle cure",
+    "overnight",
+    "cures",
+    "safe for teens",
+    "surakshitam",
+    "ottamooli",
+    "സുരക്ഷിത",
+    "ഒറ്റമൂലി",
+)
+_NEGATIVE_RISK_CUES = (
+    "not harmless",
+    "harmful",
+    "risk",
+    "impair",
+    "dependence",
+    "addiction",
+    "overdose",
+    "fatal",
+    "cannot cure",
+    "no unverified",
+    "തെറ്റാണ്",
+    "ദോഷകര",
+    "അപകട",
+    "ആശ്രിത",
+    "അപകടരഹിതമല്ല",
+)
+_REVERSAL_FACT_CUES = (
+    "naloxone",
+    "reverses",
+    "overdose",
+    "buprenorphine",
+    "methadone",
+    "14446",
+    "chronic",
+    "treatable",
+    "health condition",
+)
+_CONTEXT_MIXED_CUES = (
+    "reduced exposure",
+    "depends strictly",
+    "fewer",
+    "however",
+    "not harmless",
+    "dual use",
+)
 
 
 def _assess_chunk_against_claim(claim_text: str, chunk_text: str) -> tuple[str, str]:
@@ -128,7 +187,23 @@ def _assess_chunk_against_claim(claim_text: str, chunk_text: str) -> tuple[str, 
 
     overlap = expanded_c & expanded_p
     # Require meaningful content-word overlap (>= 2 tokens or strong domain entity match)
-    stopwords = {"is", "are", "the", "a", "an", "to", "for", "of", "and", "in", "on", "that", "it", "oru", "aanu"}
+    stopwords = {
+        "is",
+        "are",
+        "the",
+        "a",
+        "an",
+        "to",
+        "for",
+        "of",
+        "and",
+        "in",
+        "on",
+        "that",
+        "it",
+        "oru",
+        "aanu",
+    }
     meaningful = {w for w in overlap if w not in stopwords and len(w) >= 3}
     if len(meaningful) < 2:
         return "INSUFFICIENT", "Passage lacks sufficient overlapping entities or conditions."
@@ -136,25 +211,48 @@ def _assess_chunk_against_claim(claim_text: str, chunk_text: str) -> tuple[str, 
     c_low = claim_text.lower()
     p_low = chunk_text.lower()
 
-    if any(k in p_low for k in _CONTEXT_MIXED_CUES) and ("vaping" in c_low or "e-cigarette" in c_low):
+    if any(k in p_low for k in _CONTEXT_MIXED_CUES) and (
+        "vaping" in c_low or "e-cigarette" in c_low
+    ):
         if any(k in c_low for k in ("completely safe", "harmless", "water vapor")):
-            return "REFUTING", "Passage states e-cigarettes still contain nicotine and pose respiratory/dependence risks."
-        return "CONTEXT_ONLY", "Passage provides conditional evidence comparing adult smoking switch vs youth risk."
+            return (
+                "REFUTING",
+                "Passage states e-cigarettes still contain nicotine and pose respiratory/dependence risks.",
+            )
+        return (
+            "CONTEXT_ONLY",
+            "Passage provides conditional evidence comparing adult smoking switch vs youth risk.",
+        )
 
     claim_says_safe = any(k in c_low for k in _POSITIVE_SAFETY_CUES)
     passage_warns_risk = any(k in p_low for k in _NEGATIVE_RISK_CUES)
-    claim_has_negation = any(neg in c_low.split() for neg in ("not", "never", "cannot", "no", "illa", "alla"))
+    claim_has_negation = any(
+        neg in c_low.split() for neg in ("not", "never", "cannot", "no", "illa", "alla")
+    )
 
     if claim_says_safe and passage_warns_risk:
-        return "REFUTING", "Approved public-health passage directly contradicts the claim of safety or miracle cure."
-    if claim_has_negation and any(k in p_low for k in ("carry substantial risks", "not risk-free", "treatable")):
+        return (
+            "REFUTING",
+            "Approved public-health passage directly contradicts the claim of safety or miracle cure.",
+        )
+    if claim_has_negation and any(
+        k in p_low for k in ("carry substantial risks", "not risk-free", "treatable")
+    ):
         return "REFUTING", "Passage contradicts the negation in the claim."
-    if any(k in c_low for k in _REVERSAL_FACT_CUES) and any(k in p_low for k in _REVERSAL_FACT_CUES):
+    if any(k in c_low for k in _REVERSAL_FACT_CUES) and any(
+        k in p_low for k in _REVERSAL_FACT_CUES
+    ):
         return "SUPPORTING", "Passage supports the stated mechanism or public-health consensus."
-    if passage_warns_risk and any(k in c_low for k in ("risk", "harm", "impair", "dependence", "overdose", "apakatam", "doshakaram")):
+    if passage_warns_risk and any(
+        k in c_low
+        for k in ("risk", "harm", "impair", "dependence", "overdose", "apakatam", "doshakaram")
+    ):
         return "SUPPORTING", "Passage aligns with the stated risk or harm."
     if len(meaningful) >= 3:
-        return "CONTEXT_ONLY", "Passage discusses related concepts without directly proving or refuting the exact assertion."
+        return (
+            "CONTEXT_ONLY",
+            "Passage discusses related concepts without directly proving or refuting the exact assertion.",
+        )
     return "INSUFFICIENT", "Passage does not establish the specific claim."
 
 
@@ -186,7 +284,8 @@ class MockLLMProvider(BaseLLMProvider):
                         "verifiable": not non_verifiable,
                         "clarification_question": clarif,
                         "has_negation": any(
-                            n in c_text.lower().split() for n in ("not", "never", "no", "cannot", "illa", "alla")
+                            n in c_text.lower().split()
+                            for n in ("not", "never", "no", "cannot", "illa", "alla")
                         ),
                     }
                 )
@@ -213,7 +312,9 @@ class MockLLMProvider(BaseLLMProvider):
             return schema.model_validate(
                 {
                     "queries": planned[:3],
-                    "reason_code": "initial_cross_lingual" if round_num == 1 else "targeted_followup",
+                    "reason_code": "initial_cross_lingual"
+                    if round_num == 1
+                    else "targeted_followup",
                 }
             )
 
@@ -240,15 +341,11 @@ class MockLLMProvider(BaseLLMProvider):
             evidence_ids = list(payload.get("evidence_ids", []))
             lang = str(payload.get("language", "en"))
             limitations = list(payload.get("limitations", []))
-            supporting_passages: list[dict[str, Any]] = list(
-                payload.get("supporting_passages", [])
-            )
-            refuting_passages: list[dict[str, Any]] = list(
-                payload.get("refuting_passages", [])
-            )
-            context_passages: list[dict[str, Any]] = list(
-                payload.get("context_passages", [])
-            )
+            supporting_passages: list[dict[str, Any]] = list(payload.get("supporting_passages", []))
+            refuting_passages: list[dict[str, Any]] = list(payload.get("refuting_passages", []))
+            context_passages: list[dict[str, Any]] = list(payload.get("context_passages", []))
+
+            ref_num_by_id = {cid: idx + 1 for idx, cid in enumerate(evidence_ids)}
 
             def _extract_key_findings(items: list[dict[str, Any]], max_items: int = 2) -> list[str]:
                 findings: list[str] = []
@@ -257,14 +354,19 @@ class MockLLMProvider(BaseLLMProvider):
                     lines = [
                         ln.strip()
                         for ln in raw_txt.split("\n")
-                        if ln.strip() and not ln.strip().startswith("Synthetic Public-Health Fixture")
+                        if ln.strip()
+                        and not ln.strip().startswith("Synthetic Public-Health Fixture")
                     ]
                     body = " ".join(lines)
-                    sentences = [s.strip() for s in re.split(r"(?<=[.!?।])\s+", body) if len(s.strip()) > 15]
+                    sentences = [
+                        s.strip() for s in re.split(r"(?<=[.!?।])\s+", body) if len(s.strip()) > 15
+                    ]
                     snippet = " ".join(sentences[:2]) if sentences else body[:240]
                     org = str(item.get("organization", "Approved source"))
                     sec = str(item.get("page_or_section", "Document"))
-                    findings.append(f"{org} ({sec}): {snippet}")
+                    cid = str(item.get("chunk_id", ""))
+                    marker = f" [{ref_num_by_id[cid]}]" if cid in ref_num_by_id else ""
+                    findings.append(f"{org} ({sec}): {snippet}{marker}")
                 return findings
 
             supp_notes = _extract_key_findings(supporting_passages)
@@ -292,9 +394,7 @@ class MockLLMProvider(BaseLLMProvider):
                     + " ".join(parts[:2])
                 )
             elif verdict == "NOT_VERIFIABLE":
-                explanation = (
-                    f"The input ('{claim_text[:100]}') does not present a specific, testable factual proposition."
-                )
+                explanation = f"The input ('{claim_text[:100]}') does not present a specific, testable factual proposition."
             else:
                 explanation = (
                     f"ലഭ്യമായ രേഖകളിൽ '{claim_text[:80]}' സംബന്ധിച്ച നേരിട്ടുള്ള തെളിവുകൾ കണ്ടെത്താനായില്ല."

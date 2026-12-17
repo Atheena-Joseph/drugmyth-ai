@@ -16,6 +16,7 @@ class ProductVerdict(StrEnum):
     PACKAGING_DISCREPANCY = "PACKAGING_DISCREPANCY"
     NO_MATCHING_ALERT = "NO_MATCHING_ALERT"
     INSUFFICIENT_INFORMATION = "INSUFFICIENT_INFORMATION"
+    SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
 
 
 class ExtractedPackagingInfo(BaseModel):
@@ -26,12 +27,17 @@ class ExtractedPackagingInfo(BaseModel):
     batch_number: str | None = None
     manufacturing_date: str | None = None
     expiry_date: str | None = None
+    strength_or_form: str | None = None
+    country_market: str | None = None
     barcode_or_qr: str | None = None
     barcode_format: str | None = None
     raw_ocr_text: str = ""
     image_width: int = 0
     image_height: int = 0
     sharpness_score: float = 0.0
+    ocr_confidence_note: str = "Tesseract OCR recognition indicator (not authenticity probability)"
+    looks_like_social_screenshot: bool = False
+    corrected_fields: list[str] = Field(default_factory=list)
 
 
 class PackagingDiscrepancy(BaseModel):
@@ -47,6 +53,8 @@ class RegulatoryAlertMatch(BaseModel):
 
     alert_id: str
     source_agency: Literal["CDSCO", "WHO", "openFDA"]
+    alert_category: str = "regulatory_notice"
+    jurisdiction: str = "global"
     match_strength: Literal["exact_batch_and_product", "partial_identifier"]
     product_name: str
     manufacturer: str
@@ -64,6 +72,32 @@ class RegulatorySourceChecked(BaseModel):
     name: str
     url: str
     status: str
+    checked_at: str | None = None
+
+
+class ProductExtractResponse(BaseModel):
+    """Step 1 response: extracted packaging fields awaiting optional user confirmation."""
+
+    analysis_id: str
+    access_token: str
+    extracted: ExtractedPackagingInfo
+    secondary_extracted: ExtractedPackagingInfo | None = None
+    discrepancies: list[PackagingDiscrepancy] = Field(default_factory=list)
+    looks_like_social_screenshot: bool = False
+    trace: list[TraceStepResponse] = Field(default_factory=list)
+
+
+class ProductVerifyConfirmRequest(BaseModel):
+    """Step 2 request: user-confirmed or manually corrected product identifiers."""
+
+    product_name: str | None = None
+    manufacturer: str | None = None
+    batch_number: str | None = None
+    manufacturing_date: str | None = None
+    expiry_date: str | None = None
+    strength_or_form: str | None = None
+    country_market: str | None = None
+    barcode_or_qr: str | None = None
 
 
 class ProductVerificationResponse(BaseModel):
@@ -85,3 +119,4 @@ class ProductVerificationResponse(BaseModel):
     )
     trace: list[TraceStepResponse] = Field(default_factory=list)
     mode: Literal["mock", "live"] = "mock"
+    access_token: str | None = None

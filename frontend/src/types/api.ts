@@ -166,7 +166,8 @@ export type ProductVerdict =
   | "POSSIBLE_MATCH"
   | "PACKAGING_DISCREPANCY"
   | "NO_MATCHING_ALERT"
-  | "INSUFFICIENT_INFORMATION";
+  | "INSUFFICIENT_INFORMATION"
+  | "SOURCE_UNAVAILABLE";
 
 export interface ExtractedPackagingInfo {
   product_name: string | null;
@@ -174,12 +175,75 @@ export interface ExtractedPackagingInfo {
   batch_number: string | null;
   manufacturing_date: string | null;
   expiry_date: string | null;
+  strength_or_form: string | null;
+  country_market: string | null;
   barcode_or_qr: string | null;
   barcode_format: string | null;
   raw_ocr_text: string;
   image_width: number;
   image_height: number;
   sharpness_score: number;
+  ocr_confidence_note?: string;
+  looks_like_social_screenshot?: boolean;
+  corrected_fields?: string[];
+}
+
+export interface ProductExtractResponse {
+  analysis_id: string;
+  access_token: string;
+  extracted: ExtractedPackagingInfo;
+  secondary_extracted: ExtractedPackagingInfo | null;
+  discrepancies: PackagingDiscrepancy[];
+  looks_like_social_screenshot: boolean;
+  trace: TraceStep[];
+}
+
+export type ProvenanceStatus =
+  | "MATCH_TO_ACCESSIBLE_SOURCE"
+  | "DIFFERENCES_OBSERVED"
+  | "NOT_VERIFIED"
+  | "SOURCE_UNAVAILABLE";
+
+export interface PostRegion {
+  region_id: string;
+  region_type: "caption" | "overlay_text" | "chart_label" | "quoted_text" | "ui_chrome";
+  text: string;
+  ocr_confidence: number | null;
+  bbox: number[];
+}
+
+export interface PostExtractResponse {
+  analysis_id: string;
+  access_token: string;
+  redacted_text: string;
+  regions: PostRegion[];
+  detected_language: string;
+  is_code_mixed: boolean;
+  extraction_quality: "good" | "low_resolution_or_blurry" | "unreadable";
+  pii_redacted_count: number;
+  contains_chart_or_infographic: boolean;
+  image_width: number;
+  image_height: number;
+  sharpness_score: number;
+  trace: TraceStep[];
+}
+
+export interface PostProvenanceResult {
+  status: ProvenanceStatus;
+  explanation: string;
+  source_url: string | null;
+  retrieved_at: string | null;
+  observed_differences: string[];
+}
+
+export interface PostVerifyResponse {
+  id: string;
+  content_verification: VerificationResult;
+  claim_region_map: Record<string, string>;
+  post_provenance: PostProvenanceResult;
+  extraction_quality: string;
+  redacted_preview_text: string;
+  disclaimer: string;
 }
 
 export interface PackagingDiscrepancy {
@@ -191,6 +255,8 @@ export interface PackagingDiscrepancy {
 export interface RegulatoryAlertMatch {
   alert_id: string;
   source_agency: "CDSCO" | "WHO" | "openFDA";
+  alert_category?: string;
+  jurisdiction?: string;
   match_strength: "exact_batch_and_product" | "partial_identifier";
   product_name: string;
   manufacturer: string;

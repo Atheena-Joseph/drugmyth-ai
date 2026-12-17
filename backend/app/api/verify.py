@@ -97,6 +97,7 @@ def verify_claim(
 
 
 @router.get("/verifications/{run_id}", response_model=VerificationResponse)
+@router.get("/requests/{run_id}", response_model=VerificationResponse)
 def get_verification(
     run_id: str,
     db: Annotated[Session, Depends(get_db)],

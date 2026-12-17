@@ -154,7 +154,16 @@ def ingest_document_bytes(
     prev_docs = db.scalars(
         select(Document).where(Document.source_id == source.id, Document.is_current.is_(True))
     ).all()
-    next_version = max((d.version for d in db.scalars(select(Document).where(Document.source_id == source.id)).all()), default=0) + 1
+    next_version = (
+        max(
+            (
+                d.version
+                for d in db.scalars(select(Document).where(Document.source_id == source.id)).all()
+            ),
+            default=0,
+        )
+        + 1
+    )
 
     superseded_chunk_ids: list[str] = []
     for prev in prev_docs:

@@ -238,3 +238,54 @@ class EvaluationRun(Base):
     metrics_json: Mapped[str] = mapped_column(Text)
     parameters_json: Mapped[str] = mapped_column(Text, default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RegulatoryAlertRecord(Base):
+    """Persisted official or curated regulatory alert notices (CDSCO/WHO/openFDA)."""
+
+    __tablename__ = "regulatory_alerts"
+
+    alert_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    source_agency: Mapped[str] = mapped_column(String(32), index=True)
+    alert_category: Mapped[str] = mapped_column(String(64), default="quality_alert")
+    product_name: Mapped[str] = mapped_column(String(256), index=True)
+    manufacturer: Mapped[str] = mapped_column(String(256))
+    batch_number: Mapped[str] = mapped_column(String(128), index=True)
+    jurisdiction: Mapped[str] = mapped_column(String(64), default="global")
+    reason: Mapped[str] = mapped_column(Text)
+    issued_date: Mapped[str] = mapped_column(String(32))
+    url: Mapped[str] = mapped_column(String(512))
+    is_live_api: Mapped[bool] = mapped_column(Boolean, default=False)
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProductAnalysisRecord(Base):
+    """Temporary ephemeral record for two-step medicine packaging extraction & screening."""
+
+    __tablename__ = "product_analyses"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    ephemeral_token_hash: Mapped[str] = mapped_column(String(64))
+    extracted_json: Mapped[str] = mapped_column(Text)
+    discrepancies_json: Mapped[str] = mapped_column(Text, default="[]")
+    result_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PostAnalysisRecord(Base):
+    """Temporary ephemeral record for redacted social-media screenshot extraction & verification."""
+
+    __tablename__ = "post_analyses"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    ephemeral_token_hash: Mapped[str] = mapped_column(String(64))
+    detected_language: Mapped[str] = mapped_column(String(32), default="en")
+    redacted_text: Mapped[str] = mapped_column(Text, default="")
+    regions_json: Mapped[str] = mapped_column(Text, default="[]")
+    extraction_quality: Mapped[str] = mapped_column(String(64), default="ok")
+    result_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
